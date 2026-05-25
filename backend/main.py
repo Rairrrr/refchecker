@@ -3433,11 +3433,26 @@ async def get_semantic_scholar_key_status(current_user: UserInfo = Depends(requi
             "message": "Semantic Scholar API keys are encrypted in the browser cache and are not stored on the server",
         }
 
-    has_key = await db.has_setting("semantic_scholar_api_key")
+    has_db_key = await db.has_setting("semantic_scholar_api_key")
+    # Also honour SEMANTIC_SCHOLAR_API_KEY set via .env / shell env so users
+    # who configured the key through dotenv (the documented path in
+    # .env.example) get the same "已配置" UI signal as users who saved it
+    # via the Settings panel.
+    has_env_key = bool(os.environ.get("SEMANTIC_SCHOLAR_API_KEY", "").strip())
+    has_key = has_db_key or has_env_key
+    storage = (
+        "database" if has_db_key
+        else "environment" if has_env_key
+        else "database"
+    )
     return {
         "has_key": has_key,
-        "storage": "database",
-        "message": "Semantic Scholar API keys are encrypted in the local RefChecker database",
+        "storage": storage,
+        "message": (
+            "Loaded from SEMANTIC_SCHOLAR_API_KEY environment variable (.env file)"
+            if (has_env_key and not has_db_key)
+            else "Semantic Scholar API keys are encrypted in the local RefChecker database"
+        ),
     }
 
 

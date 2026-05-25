@@ -3,6 +3,7 @@ import { useConfigStore } from '../../stores/useConfigStore'
 import { useSettingsStore } from '../../stores/useSettingsStore'
 import { useAuthStore } from '../../stores/useAuthStore'
 import { useKeyStore } from '../../stores/useKeyStore'
+import { getSemanticScholarKeyStatus } from '../../utils/api'
 import { openExternal, isTauri } from '../../utils/tauriBridge'
 
 /**
@@ -21,14 +22,27 @@ export default function OnboardingBanner({ onOpenSettings }) {
   const [dismissed, setDismissed] = useState(() => {
     try { return localStorage.getItem(DISMISS_KEY) === '1' } catch { return false }
   })
+  // Server-side SS key state — covers both the database setting AND the
+  // SEMANTIC_SCHOLAR_API_KEY env var loaded from .env. Without this, users
+  // who configured the key through the documented .env path would never
+  // see the 已配置 badge light up.
+  const [ssServerHasKey, setSsServerHasKey] = useState(false)
 
   const fetchSettings = useSettingsStore(s => s.fetchSettings)
   useEffect(() => { fetchSettings?.() }, [fetchSettings])
 
+  useEffect(() => {
+    let cancelled = false
+    getSemanticScholarKeyStatus()
+      .then(res => { if (!cancelled) setSsServerHasKey(!!res?.data?.has_key) })
+      .catch(() => { /* not signed in / offline — best-effort only */ })
+    return () => { cancelled = true }
+  }, [])
+
   if (dismissed) return null
 
   const dbPathSet = !!settings?.db_path?.value
-  const ssKeySet = hasKey?.('semantic_scholar') ?? false
+  const ssKeySet = (hasKey?.('semantic_scholar') ?? false) || ssServerHasKey
   // Both onboarding steps are optional. Auto-dismiss once the user has
   // engaged with at least one (so we stop nagging power users who set
   // up SS but not the DB pack, or vice versa). Multi-user web installs
