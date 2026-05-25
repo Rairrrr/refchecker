@@ -104,7 +104,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
           className="editorial-caption-upper"
           style={{ color: 'var(--color-muted)', marginTop: '2px' }}
         >
-          citation verifier
+          引用核查工具
         </div>
       </div>
 
@@ -139,7 +139,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
           onMouseLeave={(e) => {
             e.currentTarget.style.backgroundColor = 'var(--color-primary)'
           }}
-          title="Create new refcheck"
+          title="新建核查"
         >
           {/* Line plus icon */}
           <svg
@@ -152,7 +152,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14m7-7H5" />
           </svg>
-          <span>New refcheck</span>
+          <span>新建核查</span>
         </button>
       </div>
 
@@ -167,7 +167,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
             className="editorial-caption-upper"
             style={{ color: 'var(--color-muted)', margin: 0 }}
           >
-            History
+            历史记录
           </h2>
         </div>
         <HistoryList />
@@ -200,7 +200,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
           onMouseLeave={(e) => {
             e.currentTarget.style.backgroundColor = 'transparent'
           }}
-          title="Settings"
+          title="设置"
         >
           {/* Line settings icon (gear, 1.5px stroke) */}
           <svg
@@ -218,7 +218,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
             />
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
           </svg>
-          <span>Settings</span>
+          <span>设置</span>
         </button>
 
         {/* Meta row — version + github */}
@@ -252,8 +252,8 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
             onMouseLeave={(e) => {
               e.currentTarget.style.color = 'var(--color-muted)'
             }}
-            title="View on GitHub"
-            aria-label="View on GitHub"
+            title="在 GitHub 上查看"
+            aria-label="在 GitHub 上查看"
           >
             {/* Line GitHub icon (mark, 1.5px stroke equivalent) */}
             <svg

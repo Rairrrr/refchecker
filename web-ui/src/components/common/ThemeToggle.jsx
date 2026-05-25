@@ -33,8 +33,8 @@ export default function ThemeToggle({ theme, onToggle }) {
         e.currentTarget.style.backgroundColor = 'transparent'
         e.currentTarget.style.color = 'var(--color-muted)'
       }}
-      aria-label={`Switch to ${isLight ? 'dark' : 'light'} mode`}
-      title={`Switch to ${isLight ? 'dark' : 'light'} mode`}
+      aria-label={`切换到${isLight ? '深色' : '浅色'}模式`}
+      title={`切换到${isLight ? '深色' : '浅色'}模式`}
     >
       {isLight ? (
         // Moon — current theme is light, switch goes to dark

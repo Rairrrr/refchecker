@@ -85,7 +85,7 @@ export default function DebugPanel() {
         backgroundColor: isEnabled ? (isVisible ? '#3b82f6' : '#1f2937') : '#374151',
         color: isEnabled ? 'white' : '#9ca3af',
       }}
-      title={isVisible ? 'Hide Debug Panel' : 'Show Debug Panel'}
+      title={isVisible ? '隐藏调试面板' : '显示调试面板'}
     >
       <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
@@ -114,7 +114,7 @@ export default function DebugPanel() {
           style={{ borderColor: '#374151', backgroundColor: '#111827' }}
         >
           <div className="flex items-center gap-3">
-            <span className="text-white font-medium text-sm">Debug Logs</span>
+            <span className="text-white font-medium text-sm">调试日志</span>
             <span 
               className="text-xs px-2 py-0.5 rounded"
               style={{ backgroundColor: '#374151', color: '#9ca3af' }}
@@ -129,7 +129,7 @@ export default function DebugPanel() {
               disabled={clearing !== null}
               className="text-xs px-2 py-1 rounded"
               style={{ backgroundColor: '#374151', color: '#9ca3af' }}
-              title="Clear verification cache"
+              title="清除核查缓存"
             >
               {clearing === 'cache' ? '...' : 'Clear Cache'}
             </button>
@@ -140,7 +140,7 @@ export default function DebugPanel() {
               disabled={clearing !== null}
               className="text-xs px-2 py-1 rounded"
               style={{ backgroundColor: '#7f1d1d', color: '#fca5a5' }}
-              title="Clear all data (cache + history)"
+              title="清除全部数据（缓存 + 历史）"
             >
               {clearing === 'database' ? '...' : 'Clear All'}
             </button>
@@ -154,11 +154,11 @@ export default function DebugPanel() {
               className="text-xs px-2 py-1 rounded border-0"
               style={{ backgroundColor: '#374151', color: '#e5e7eb' }}
             >
-              <option value="all">All</option>
-              <option value="error">Errors</option>
-              <option value="warn">Warnings</option>
-              <option value="info">Info</option>
-              <option value="debug">Debug</option>
+              <option value="all">全部</option>
+              <option value="error">错误</option>
+              <option value="warn">警告</option>
+              <option value="info">信息</option>
+              <option value="debug">调试</option>
             </select>
             
             {/* Enable/Disable toggle */}

@@ -15,7 +15,7 @@ export default function StatusIndicator({ status }) {
           ),
           color: 'var(--color-accent)',
           bgColor: 'var(--color-info-bg)',
-          label: 'Checking...',
+          label: '核查中...',
         }
       case 'verified':
         return {
@@ -27,7 +27,7 @@ export default function StatusIndicator({ status }) {
           ),
           color: 'var(--color-success)',
           bgColor: 'var(--color-success-bg)',
-          label: 'Verified',
+          label: '已核实',
         }
       case 'error':
         return {
@@ -40,7 +40,7 @@ export default function StatusIndicator({ status }) {
           ),
           color: 'var(--color-error)',
           bgColor: 'var(--color-error-bg)',
-          label: 'Error',
+          label: '错误',
         }
       case 'warning':
         return {
@@ -53,7 +53,7 @@ export default function StatusIndicator({ status }) {
           ),
           color: 'var(--color-warning)',
           bgColor: 'var(--color-warning-bg)',
-          label: 'Warning',
+          label: '警告',
         }
       case 'unverified':
       default:
@@ -67,7 +67,7 @@ export default function StatusIndicator({ status }) {
           ),
           color: 'var(--color-text-muted)',
           bgColor: 'var(--color-bg-tertiary)',
-          label: 'Unverified',
+          label: '未核实',
         }
     }
   }

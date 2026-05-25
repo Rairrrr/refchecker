@@ -35,37 +35,37 @@ export default function StatsSection({ stats, isComplete, references, paperTitle
   const allFilters = {
     verified: {
       id: 'verified',
-      label: 'Verified',
+      label: '已核实',
       color: 'var(--color-success)',
       bgColor: 'var(--color-success-bg)',
     },
     error: {
       id: 'error',
-      label: 'Errors',
+      label: '错误',
       color: 'var(--color-error)',
       bgColor: 'var(--color-error-bg)',
     },
     warning: {
       id: 'warning',
-      label: 'Warnings',
+      label: '警告',
       color: 'var(--color-warning)',
       bgColor: 'var(--color-warning-bg)',
     },
     suggestion: {
       id: 'suggestion',
-      label: 'Suggestions',
+      label: '建议',
       color: 'var(--color-suggestion)',
       bgColor: 'var(--color-suggestion-bg)',
     },
     unverified: {
       id: 'unverified',
-      label: 'Unverified',
+      label: '未核实',
       color: 'var(--color-text-muted)',
       bgColor: 'var(--color-bg-tertiary)',
     },
     hallucination: {
       id: 'hallucination',
-      label: 'Hallucinated',
+      label: '疑似编造',
       color: 'var(--color-hallucination)',
       bgColor: 'var(--color-hallucination-bg)',
     },
@@ -149,14 +149,14 @@ export default function StatsSection({ stats, isComplete, references, paperTitle
             className="font-semibold text-sm"
             style={{ color: 'var(--color-text-primary)' }}
           >
-            Summary
+            概览
           </h3>
           {!isComplete && processedRefs > 0 && processedRefs < totalRefs && (
             <span 
               className="text-xs"
               style={{ color: 'var(--color-text-muted)' }}
             >
-              {processedRefs}/{totalRefs} checked
+              已核查 {processedRefs}/{totalRefs}
             </span>
           )}
         </div>
@@ -173,10 +173,10 @@ export default function StatsSection({ stats, isComplete, references, paperTitle
                 color: 'var(--color-text-primary)',
                 border: '1px solid var(--color-border)',
               }}
-              title="Clear all active filters"
+              title="清除所有筛选条件"
             >
               <span>
-                Filtered: {statusFilter.join(', ')}
+                已筛选：{statusFilter.join('、')}
               </span>
               <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" strokeLinejoin="round" />
@@ -197,14 +197,14 @@ export default function StatsSection({ stats, isComplete, references, paperTitle
                 backgroundColor: isComplete ? 'var(--color-accent)' : 'var(--color-bg-tertiary)',
                 color: isComplete ? 'white' : 'var(--color-text-muted)',
               }}
-              title={isComplete ? 'Export results' : 'Export available when check completes'}
+              title={isComplete ? '导出结果' : '核查完成后可导出'}
             >
               <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" strokeLinecap="round" strokeLinejoin="round" />
                 <polyline points="7,10 12,15 17,10" strokeLinecap="round" strokeLinejoin="round" />
                 <line x1="12" y1="15" x2="12" y2="3" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              <span>Export</span>
+              <span>导出</span>
               <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
@@ -223,35 +223,35 @@ export default function StatsSection({ stats, isComplete, references, paperTitle
                   className="w-full px-3 py-1.5 text-xs text-left transition-colors cursor-pointer hover:bg-[var(--color-bg-tertiary)]"
                   style={{ color: 'var(--color-text-primary)' }}
                 >
-                  📝 Markdown (.md)
+                  📝 导出为 Markdown (.md)
                 </button>
                 <button
                   onClick={() => handleExport('text')}
                   className="w-full px-3 py-1.5 text-xs text-left transition-colors cursor-pointer hover:bg-[var(--color-bg-tertiary)]"
                   style={{ color: 'var(--color-text-primary)' }}
                 >
-                  📄 Plain Text (.txt)
+                  📄 导出为 Plain Text (.txt)
                 </button>
                 <button
                   onClick={() => handleExport('bibtex')}
                   className="w-full px-3 py-1.5 text-xs text-left transition-colors cursor-pointer hover:bg-[var(--color-bg-tertiary)]"
                   style={{ color: 'var(--color-text-primary)' }}
                 >
-                  📚 BibTeX (.bib)
+                  📚 导出为 BibTeX (.bib)
                 </button>
                 <button
                   onClick={() => handleExport('jsonl')}
                   className="w-full px-3 py-1.5 text-xs text-left transition-colors cursor-pointer hover:bg-[var(--color-bg-tertiary)]"
                   style={{ color: 'var(--color-text-primary)' }}
                 >
-                  🧾 JSONL (.jsonl)
+                  🧾 导出为 JSONL (.jsonl)
                 </button>
                 <button
                   onClick={() => handleExport('csv')}
                   className="w-full px-3 py-1.5 text-xs text-left transition-colors cursor-pointer hover:bg-[var(--color-bg-tertiary)]"
                   style={{ color: 'var(--color-text-primary)' }}
                 >
-                  📊 CSV (.csv)
+                  📊 导出为 CSV (.csv)
                 </button>
               </div>
             )}
@@ -261,7 +261,7 @@ export default function StatsSection({ stats, isComplete, references, paperTitle
 
       {/* Reference counts row */}
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-xs font-medium" style={{ color: 'var(--color-text-muted)' }}>References</span>
+        <span className="text-xs font-medium" style={{ color: 'var(--color-text-muted)' }}>参考文献</span>
         {/* Verified */}
         <button
           onClick={() => handleFilterClick('verified')}
@@ -282,7 +282,7 @@ export default function StatsSection({ stats, isComplete, references, paperTitle
               e.currentTarget.style.backgroundColor = 'transparent'
             }
           }}
-          title={`${refsVerified} reference${refsVerified === 1 ? '' : 's'} fully verified`}
+          title={`${refsVerified} 条引用已完全核实`}
         >
           <svg className="w-3.5 h-3.5 flex-shrink-0" viewBox="0 0 24 24" fill="none">
             <circle cx="12" cy="12" r="10" fill="var(--color-success)" />
@@ -312,7 +312,7 @@ export default function StatsSection({ stats, isComplete, references, paperTitle
               e.currentTarget.style.backgroundColor = 'transparent'
             }
           }}
-          title={refsWithErrors > 0 ? `${refsWithErrors} reference${refsWithErrors === 1 ? '' : 's'} with errors` : 'No references with errors'}
+          title={refsWithErrors > 0 ? `${refsWithErrors} 条引用存在错误` : '无引用存在错误'}
         >
           <svg className="w-3.5 h-3.5 flex-shrink-0" viewBox="0 0 24 24" fill="none">
             <circle cx="12" cy="12" r="10" fill="var(--color-error)" />
@@ -343,7 +343,7 @@ export default function StatsSection({ stats, isComplete, references, paperTitle
               e.currentTarget.style.backgroundColor = 'transparent'
             }
           }}
-          title={refsWithWarningsOnly > 0 ? `${refsWithWarningsOnly} reference${refsWithWarningsOnly === 1 ? '' : 's'} with warnings only` : 'No references with warnings only'}
+          title={refsWithWarningsOnly > 0 ? `${refsWithWarningsOnly} 条引用仅有警告` : '无引用仅有警告'}
         >
           <svg className="w-3.5 h-3.5 flex-shrink-0" viewBox="0 0 24 24" fill="none">
             <path d="M12 2L2 20h20L12 2z" fill="var(--color-warning)" />
@@ -374,7 +374,7 @@ export default function StatsSection({ stats, isComplete, references, paperTitle
                 e.currentTarget.style.backgroundColor = 'transparent'
               }
             }}
-            title={`${refsWithSuggestionsOnly} reference${refsWithSuggestionsOnly === 1 ? '' : 's'} with suggestions only`}
+            title={`${refsWithSuggestionsOnly} 条引用仅有建议`}
           >
             <svg className="w-3.5 h-3.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" style={{ color: 'var(--color-suggestion)' }}>
               <path d="M11 3a1 1 0 10-2 0v1a1 1 0 102 0V3zM15.657 5.757a1 1 0 00-1.414-1.414l-.707.707a1 1 0 001.414 1.414l.707-.707zM18 10a1 1 0 01-1 1h-1a1 1 0 110-2h1a1 1 0 011 1zM5.05 6.464A1 1 0 106.464 5.05l-.707-.707a1 1 0 00-1.414 1.414l.707.707zM5 10a1 1 0 01-1 1H3a1 1 0 110-2h1a1 1 0 011 1zM8 16v-1h4v1a2 2 0 11-4 0zM12 14c.015-.34.208-.646.477-.859a4 4 0 10-4.954 0c.27.213.462.519.476.859h4.002z" />
@@ -404,7 +404,7 @@ export default function StatsSection({ stats, isComplete, references, paperTitle
                 e.currentTarget.style.backgroundColor = 'transparent'
               }
             }}
-            title={`${refsUnverified} reference${refsUnverified === 1 ? '' : 's'} could not be verified`}
+            title={`${refsUnverified} 条引用无法核实`}
           >
             <svg className="w-3.5 h-3.5 flex-shrink-0" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="10" fill="var(--color-text-muted)" />
@@ -435,7 +435,7 @@ export default function StatsSection({ stats, isComplete, references, paperTitle
                 e.currentTarget.style.backgroundColor = 'transparent'
               }
             }}
-            title={`${refsHallucinated} reference${refsHallucinated === 1 ? '' : 's'} likely hallucinated`}
+            title={`${refsHallucinated} 条引用高度疑似编造`}
           >
             <svg className="w-3.5 h-3.5 flex-shrink-0" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="10" fill="var(--color-hallucination)" />
@@ -447,13 +447,13 @@ export default function StatsSection({ stats, isComplete, references, paperTitle
         )}
 
         {/* Separator and total */}
-        <span className="text-xs px-1" style={{ color: 'var(--color-text-muted)' }}>of {processedRefs}</span>
+        <span className="text-xs px-1" style={{ color: 'var(--color-text-muted)' }}>共 {processedRefs} 条</span>
       </div>
 
       {/* Issue counts row - separate line */}
       {issueFilters.some(f => f.value > 0) && (
         <div className="flex items-center gap-2 flex-wrap mt-2">
-          <span className="text-xs font-medium" style={{ color: 'var(--color-text-muted)' }}>Issues</span>
+          <span className="text-xs font-medium" style={{ color: 'var(--color-text-muted)' }}>问题</span>
           {issueFilters.filter(f => f.value > 0).map(filter => {
             const isSelected = statusFilter.includes(filter.id)
             return (
@@ -483,7 +483,7 @@ export default function StatsSection({ stats, isComplete, references, paperTitle
                     e.currentTarget.style.borderColor = 'var(--color-border)'
                   }
                 }}
-                title={`${filter.value} ${filter.label.toLowerCase()} (total issues)`}
+                title={`${filter.value} 条${filter.label}（问题总数）`}
               >
                 <span className="font-bold">{filter.value}</span>
                 <span>{filter.label}</span>

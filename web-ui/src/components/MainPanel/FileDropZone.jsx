@@ -120,7 +120,7 @@ export default function FileDropZone({
                   padding: 0,
                 }}
               >
-                Choose another file
+                选择其他文件
               </button>
             )}
           </div>
@@ -146,7 +146,7 @@ export default function FileDropZone({
                 margin: 0,
               }}
             >
-              {isDragging ? 'Drop to upload' : 'Drop a bibliography file'}
+              {isDragging ? '松开上传' : '拖入参考文献文件'}
             </p>
             <p
               className="mono"
@@ -156,7 +156,7 @@ export default function FileDropZone({
                 margin: 0,
               }}
             >
-              .pdf · .bib · .tex · .txt · or click to browse
+              .pdf · .bib · .tex · .txt · 或点击浏览
             </p>
           </div>
         )}

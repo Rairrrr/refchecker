@@ -144,9 +144,9 @@ export default function InputSection() {
       })
 
       // Determine the source for display (use sanitized URL)
-      const displaySource = inputMode === 'url' 
-        ? sanitizedUrl 
-        : (inputMode === 'file' ? fileUpload.file?.name : 'Pasted text')
+      const displaySource = inputMode === 'url'
+        ? sanitizedUrl
+        : (inputMode === 'file' ? fileUpload.file?.name : '粘贴文本')
       
       // Map inputMode to sourceType
       const sourceType = inputMode === 'url' ? 'url' : (inputMode === 'file' ? 'file' : 'text')
@@ -194,7 +194,7 @@ export default function InputSection() {
 
     } catch (error) {
       logger.error('InputSection', 'Failed to start check', error)
-      setError(error.response?.data?.detail || error.message || 'Failed to start check')
+      setError(error.response?.data?.detail || error.message || '启动核查失败')
     } finally {
       setIsSubmitting(false)
     }
@@ -233,7 +233,7 @@ export default function InputSection() {
         
         response = await api.startBatchCheck({
           urls,
-          batch_label: urls.length === 1 ? urls[0] : `Batch of ${urls.length} papers`,
+          batch_label: urls.length === 1 ? urls[0] : `${urls.length} 篇论文的批次`,
           llm_config_id: config?.id,
           llm_provider: config?.provider || 'anthropic',
           llm_model: config?.model,
@@ -249,7 +249,7 @@ export default function InputSection() {
         // File batch
         const formData = new FormData()
         bulkFiles.forEach(file => formData.append('files', file))
-        formData.append('batch_label', bulkFiles.length === 1 ? bulkFiles[0].name : `Batch of ${bulkFiles.length} files`)
+        formData.append('batch_label', bulkFiles.length === 1 ? bulkFiles[0].name : `${bulkFiles.length} 个文件的批次`)
         if (config) {
           formData.append('llm_config_id', config.id.toString())
           formData.append('llm_provider', config.provider)
@@ -316,7 +316,7 @@ export default function InputSection() {
 
     } catch (error) {
       logger.error('InputSection', 'Failed to start bulk check', error)
-      setError(error.response?.data?.detail || error.message || 'Failed to start bulk check')
+      setError(error.response?.data?.detail || error.message || '启动批量核查失败')
     } finally {
       setIsSubmitting(false)
     }
@@ -349,16 +349,16 @@ export default function InputSection() {
         className="text-lg font-semibold mb-4"
         style={{ color: 'var(--color-text-primary)' }}
       >
-        Check Paper References
+        核查论文引用
       </h2>
 
       {/* Input mode tabs - horizontally scrollable on mobile */}
       <div className="flex gap-2 mb-4 overflow-x-auto pb-1 -mx-1 px-1">
         {[
-          { id: 'url', label: 'URL / ArXiv ID' },
-          { id: 'file', label: 'Upload File' },
-          { id: 'text', label: 'Paste Text' },
-          { id: 'bulk', label: 'Bulk' },
+          { id: 'url', label: 'URL / arXiv ID' },
+          { id: 'file', label: '上传文件' },
+          { id: 'text', label: '粘贴文本' },
+          { id: 'bulk', label: '批量' },
         ].map(mode => (
           <button
             key={mode.id}
@@ -408,7 +408,7 @@ export default function InputSection() {
                 handleSubmit()
               }
             }}
-            placeholder="Enter ArXiv ID (e.g., 2401.12345) or URL"
+            placeholder="请输入 arXiv ID（例如 2401.12345）或 URL"
             disabled={isChecking}
             className="w-full px-4 py-3 rounded-lg border focus:outline-none focus:ring-2"
             style={{
@@ -438,7 +438,7 @@ export default function InputSection() {
           <textarea
             value={textValue}
             onChange={(e) => setTextValue(e.target.value)}
-            placeholder="Paste bibliography text here..."
+            placeholder="在此粘贴参考文献文本..."
             disabled={isChecking}
             rows={6}
             className="w-full px-4 py-3 rounded-lg border focus:outline-none focus:ring-2 resize-y"
@@ -475,7 +475,7 @@ export default function InputSection() {
               (inputMode === 'text' && !textValue.trim())
             }
           >
-            Check References
+            开始核查
           </Button>
         )}
 
@@ -488,9 +488,9 @@ export default function InputSection() {
               (bulkMode === 'files' && bulkFiles.length === 0)
             }
           >
-            {bulkMode === 'urls' 
-              ? `Check ${bulkUrls.split('\n').filter(u => u.trim()).length || 0} ${bulkUrls.split('\n').filter(u => u.trim()).length === 1 ? 'Paper' : 'Papers'}`
-              : `Check ${bulkFiles.length} ${bulkFiles.length === 1 ? 'File' : 'Files'}`
+            {bulkMode === 'urls'
+              ? `核查 ${bulkUrls.split('\n').filter(u => u.trim()).length || 0} 篇论文`
+              : `核查 ${bulkFiles.length} 个文件`
             }
           </Button>
         )}
@@ -499,7 +499,7 @@ export default function InputSection() {
           <Button 
             onClick={handleRestart}
           >
-            New Check
+            新建核查
           </Button>
         )}
       </div>

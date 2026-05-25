@@ -34,13 +34,13 @@ export default function ErrorDetails({ title, items, type }) {
               >
                 {item.cited_value && (
                   <div className="flex">
-                    <span className="font-medium flex-shrink-0" style={{ width: '60px' }}>cited:</span>
+                    <span className="font-medium flex-shrink-0" style={{ width: '60px' }}>你的引用：</span>
                     <span>{item.cited_value}</span>
                   </div>
                 )}
                 {item.actual_value && (
                   <div className="flex">
-                    <span className="font-medium flex-shrink-0" style={{ width: '60px' }}>actual:</span>
+                    <span className="font-medium flex-shrink-0" style={{ width: '60px' }}>数据库显示：</span>
                     <span>{item.actual_value}</span>
                   </div>
                 )}

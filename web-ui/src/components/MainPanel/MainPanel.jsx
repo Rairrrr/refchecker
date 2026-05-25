@@ -258,11 +258,11 @@ export default function MainPanel() {
               className="flex items-center gap-1 mb-3 border-b"
               style={{ borderColor: 'var(--color-border)' }}
               role="tablist"
-              aria-label="Results view"
+              aria-label="结果视图"
             >
               {[
-                ['references', 'References', displayRefs?.length || 0],
-                ['corrections', 'Corrections', (displayRefs || []).filter(r => (r.errors || []).length || (r.warnings || []).length || r.status === 'unverified' || r.status === 'hallucinated').length],
+                ['references', '参考文献', displayRefs?.length || 0],
+                ['corrections', '更正', (displayRefs || []).filter(r => (r.errors || []).length || (r.warnings || []).length || r.status === 'unverified' || r.status === 'hallucinated').length],
               ].map(([key, label, count]) => {
                 const active = resultsTab === key
                 return (
@@ -322,8 +322,8 @@ export default function MainPanel() {
             left: `${buttonLeft}px`,
             bottom: '2rem',
           }}
-          title="Scroll to top"
-          aria-label="Scroll to top"
+          title="返回顶部"
+          aria-label="返回顶部"
         >
           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 10l7-7m0 0l7 7m-7-7v18" />

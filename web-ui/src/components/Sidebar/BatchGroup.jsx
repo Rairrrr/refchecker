@@ -25,7 +25,7 @@ export default function BatchGroup({
   const [editValue, setEditValue] = useState('')
   const { fetchHistory, deleteCheck, selectCheck } = useHistoryStore()
 
-  const fallbackLabel = `Batch · ${items.length} ${items.length === 1 ? 'paper' : 'papers'}`
+  const fallbackLabel = `批次 · ${items.length} 篇论文`
 
   const handleEditStart = (e) => {
     e.stopPropagation()
@@ -163,8 +163,8 @@ export default function BatchGroup({
             }}
             onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--color-ink)' }}
             onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--color-muted)' }}
-            title={isCollapsed ? 'Expand' : 'Collapse'}
-            aria-label={isCollapsed ? 'Expand batch' : 'Collapse batch'}
+            title={isCollapsed ? '展开' : '收起'}
+            aria-label={isCollapsed ? '展开批次' : '收起批次'}
           >
             <svg
               className="w-3.5 h-3.5 transition-transform"
@@ -238,7 +238,7 @@ export default function BatchGroup({
                 }}
                 onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--color-ink)' }}
                 onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--color-muted)' }}
-                title="Edit batch label"
+                title="编辑批次标签"
               >
                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                   <path
@@ -273,7 +273,7 @@ export default function BatchGroup({
                     cursor: 'pointer',
                     display: 'inline-flex',
                   }}
-                  title="Confirm delete"
+                  title="确认删除"
                 >
                   <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
@@ -291,7 +291,7 @@ export default function BatchGroup({
                     cursor: 'pointer',
                     display: 'inline-flex',
                   }}
-                  title="Cancel"
+                  title="取消"
                 >
                   <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -314,7 +314,7 @@ export default function BatchGroup({
                   }}
                   onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--color-status-error)' }}
                   onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--color-muted)' }}
-                  title="Delete batch"
+                  title="删除批次"
                 >
                   <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                     <path
@@ -341,7 +341,7 @@ export default function BatchGroup({
           }}
         >
           <span className="mono" style={{ whiteSpace: 'nowrap' }}>
-            {stats.completed}/{stats.total} done
+            已完成 {stats.completed}/{stats.total}
           </span>
           {stats.mostRecentTimestamp && (
             <>
@@ -391,9 +391,9 @@ export default function BatchGroup({
               onMouseLeave={(e) => {
                 e.currentTarget.style.backgroundColor = 'var(--color-surface-card)'
               }}
-              title="Cancel all in batch"
+              title="取消批次内所有核查"
             >
-              {isCancelling ? '…' : 'Cancel'}
+              {isCancelling ? '…' : '取消'}
             </button>
           )}
         </div>

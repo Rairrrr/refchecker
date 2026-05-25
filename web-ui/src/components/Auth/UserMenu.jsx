@@ -37,7 +37,7 @@ export default function UserMenu() {
         onClick={() => setOpen((o) => !o)}
         className="flex items-center gap-2 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500"
         title={user.name || user.email}
-        aria-label="User menu"
+        aria-label="用户菜单"
       >
         {user.avatar_url ? (
           <img

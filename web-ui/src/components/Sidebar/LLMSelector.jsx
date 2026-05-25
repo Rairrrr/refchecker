@@ -63,8 +63,8 @@ export default function LLMSelector({ mode = 'extraction' }) {
 
   // Format display name as model (the configuration name field has been removed).
   const formatConfigName = (config) => {
-    if (!config) return 'No LLM configured'
-    return config.model || config.name || `${config.provider} (default)`
+    if (!config) return '未配置 LLM'
+    return config.model || config.name || `${config.provider}（默认）`
   }
 
   // Find a keyless config for the same provider to use as prefill when creating new configs
@@ -196,7 +196,7 @@ export default function LLMSelector({ mode = 'extraction' }) {
         >
           {selectedConfig
             ? formatConfigName(selectedConfig)
-            : (isLoading ? 'Loading…' : 'No LLM configured')}
+            : (isLoading ? '加载中…' : '未配置 LLM')}
         </span>
         <svg
           className="w-3.5 h-3.5 flex-shrink-0 transition-transform"
@@ -237,8 +237,8 @@ export default function LLMSelector({ mode = 'extraction' }) {
                 }}
               >
                 {isHallucinationMode
-                  ? 'No hallucination-capable configurations'
-                  : 'No configurations'}
+                  ? '暂无支持编造检测的配置'
+                  : '暂无配置'}
               </div>
             ) : (
               visibleConfigs.map(config => {
@@ -309,8 +309,8 @@ export default function LLMSelector({ mode = 'extraction' }) {
                         >
                           {config.provider}
                           {config.model ? ` / ${config.model}` : ''}
-                          {!selectable ? ' / key needed' : ''}
-                          {config.provider === 'vllm' ? ' / extraction only' : ''}
+                          {!selectable ? ' / 需要密钥' : ''}
+                          {config.provider === 'vllm' ? ' / 仅支持提取' : ''}
                         </div>
                       </div>
                     </div>
@@ -340,7 +340,7 @@ export default function LLMSelector({ mode = 'extraction' }) {
                               display: 'inline-flex',
                               borderRadius: 'var(--radius-xs)',
                             }}
-                            title="Confirm delete"
+                            title="确认删除"
                           >
                             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                               <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
@@ -358,7 +358,7 @@ export default function LLMSelector({ mode = 'extraction' }) {
                               display: 'inline-flex',
                               borderRadius: 'var(--radius-xs)',
                             }}
-                            title="Cancel"
+                            title="取消"
                           >
                             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -385,7 +385,7 @@ export default function LLMSelector({ mode = 'extraction' }) {
                             }}
                             onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--color-ink)' }}
                             onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--color-muted)' }}
-                            title="Edit configuration"
+                            title="编辑配置"
                           >
                             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                               <path
@@ -408,7 +408,7 @@ export default function LLMSelector({ mode = 'extraction' }) {
                             }}
                             onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--color-status-error)' }}
                             onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--color-muted)' }}
-                            title="Delete configuration"
+                            title="删除配置"
                           >
                             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                               <path
@@ -455,7 +455,7 @@ export default function LLMSelector({ mode = 'extraction' }) {
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14m7-7H5" />
               </svg>
-              <span>Add LLM Configuration</span>
+              <span>添加 LLM 配置</span>
             </button>
           </div>
         </div>

@@ -80,7 +80,7 @@ export default function OnboardingBanner({ onOpenSettings }) {
               className="status-badge status-badge--verified"
               style={{ marginLeft: 'var(--space-xs)' }}
             >
-              Configured
+              已配置
             </span>
           )}
         </div>
@@ -116,7 +116,7 @@ export default function OnboardingBanner({ onOpenSettings }) {
               marginBottom: 'var(--space-xs)',
             }}
           >
-            Refchecker · Setup
+            RefChecker · 初始设置
           </div>
           <h2
             className="editorial-display-sm"
@@ -126,7 +126,7 @@ export default function OnboardingBanner({ onOpenSettings }) {
               marginBottom: 'var(--space-xs)',
             }}
           >
-            Welcome to RefChecker
+            欢迎使用 RefChecker
           </h2>
           <p
             style={{
@@ -137,8 +137,8 @@ export default function OnboardingBanner({ onOpenSettings }) {
             }}
           >
             {multiuser
-              ? 'Adding an LLM API key will make bibliography parsing and hallucination checks more accurate. You can paste an ArXiv ID right now and it will still work using public APIs.'
-              : 'Two quick things will make verification faster and more accurate. Both are optional — you can paste an ArXiv ID right now and it will work using public APIs.'}
+              ? '添加 LLM API 密钥可让参考文献解析与编造检测更准确。你也可以直接粘贴 arXiv ID，使用公开 API 即可工作。'
+              : '两个简单步骤能让核查更快、更准确，都是可选的——你可以直接粘贴 arXiv ID，使用公开 API 即可工作。'}
           </p>
         </div>
 
@@ -155,9 +155,9 @@ export default function OnboardingBanner({ onOpenSettings }) {
             cursor: 'pointer',
             flexShrink: 0,
           }}
-          title="Hide this banner (re-show by clearing site data)"
+          title="隐藏此提示（清除站点数据后可重新显示）"
         >
-          Dismiss
+          关闭
         </button>
       </div>
 
@@ -165,14 +165,14 @@ export default function OnboardingBanner({ onOpenSettings }) {
         <StepItem
           stepLabel="1"
           done={hasLlm}
-          title="Add an LLM API key"
+          title="添加 LLM API 密钥"
           isFirst
         >
-          Needed for accurate bibliography parsing and the hallucination check.
+          准确解析参考文献和检测编造均需要使用 LLM API 密钥。
           {multiuser
-            ? ' OpenAI, Anthropic, Google, or Azure are supported. '
-            : ' OpenAI, Anthropic, Google, Azure, or a local vLLM server are supported. '}
-          Open{' '}
+            ? '支持 OpenAI、Anthropic、Google 或 Azure。'
+            : '支持 OpenAI、Anthropic、Google、Azure 或本地 vLLM 服务器（local vLLM server）。'}
+          请打开{' '}
           <button
             type="button"
             onClick={() => onOpenSettings?.('LLM')}
@@ -187,19 +187,19 @@ export default function OnboardingBanner({ onOpenSettings }) {
               font: 'inherit',
             }}
           >
-            Settings → LLM
+            设置 → LLM
           </button>{' '}
-          to paste your key — click <strong style={{ color: 'var(--color-ink)' }}>Test connection</strong> first, then Save.
+          粘贴密钥——先点击 <strong style={{ color: 'var(--color-ink)' }}>测试连接</strong>，再点保存。
         </StepItem>
 
         {!multiuser && (
           <StepItem
             stepLabel="2"
             done={dbPathSet}
-            title="Download the offline database pack (optional)"
+            title="下载离线数据库包（可选） · Download the offline database pack"
           >
-            Speeds up verification 5–10× and lets you check papers without an internet round-trip.
-            Open{' '}
+            可将核查速度提升 5–10 倍，并支持无需联网即可核查论文。
+            请打开{' '}
             <button
               type="button"
               onClick={() => onOpenSettings?.('General')}
@@ -214,19 +214,19 @@ export default function OnboardingBanner({ onOpenSettings }) {
                 font: 'inherit',
               }}
             >
-              Settings → General
+              设置 → 通用
             </button>
-            , click <strong style={{ color: 'var(--color-ink)' }}>Use default</strong> next to <em>Local Database Directory</em>, then{' '}
-            <strong style={{ color: 'var(--color-ink)' }}>Build local databases</strong>.
+            ，在 <em>本地数据库目录</em> 旁点击 <strong style={{ color: 'var(--color-ink)' }}>使用默认值</strong>，再点击{' '}
+            <strong style={{ color: 'var(--color-ink)' }}>构建本地数据库</strong>。
           </StepItem>
         )}
 
         <StepItem
           stepLabel="ⓘ"
           done={false}
-          title="Bonus: Semantic Scholar API key"
+          title="加分项：Semantic Scholar API 密钥"
         >
-          Cuts verification time from 5–10s to 1–2s per reference. Free key at{' '}
+          可将每条引用的核查时间从 5–10 秒缩短到 1–2 秒。可在{' '}
           <button
             type="button"
             onClick={() => openExternal('https://www.semanticscholar.org/product/api')}
@@ -243,7 +243,7 @@ export default function OnboardingBanner({ onOpenSettings }) {
           >
             semanticscholar.org/product/api
           </button>
-          {' '}— paste it into{' '}
+          {' '}申请免费密钥——然后粘贴到{' '}
           <button
             type="button"
             onClick={() => onOpenSettings?.('API Keys')}
@@ -258,9 +258,9 @@ export default function OnboardingBanner({ onOpenSettings }) {
               font: 'inherit',
             }}
           >
-            Settings → API Keys
+            设置 → API 密钥
           </button>
-          .
+          。
         </StepItem>
       </ol>
 
@@ -276,7 +276,7 @@ export default function OnboardingBanner({ onOpenSettings }) {
             borderTop: '1px solid var(--color-hairline-soft)',
           }}
         >
-          Keys live in the encrypted local DB, never on a server. Updates are checked on every launch.
+          密钥保存在本地加密数据库中，不会上传到服务器。每次启动时都会检查更新。
         </p>
       )}
     </section>

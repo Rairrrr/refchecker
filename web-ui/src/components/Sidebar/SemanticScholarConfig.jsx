@@ -20,7 +20,7 @@ export default function SemanticScholarConfig() {
 
   const handleSave = async () => {
     if (!apiKey.trim()) {
-      setError('API key cannot be empty')
+      setError('API 密钥不能为空')
       return
     }
 
@@ -31,7 +31,7 @@ export default function SemanticScholarConfig() {
       const validationResponse = await api.validateSemanticScholarKey(apiKey.trim())
 
       if (!validationResponse.data.valid) {
-        setError(validationResponse.data.message || 'Invalid API key')
+        setError(validationResponse.data.message || 'API 密钥无效')
         setIsValidating(false)
         return
       }
@@ -46,7 +46,7 @@ export default function SemanticScholarConfig() {
       logger.info('SemanticScholarConfig', 'API key saved in memory for this tab')
     } catch (err) {
       logger.error('SemanticScholarConfig', 'Failed to save key', err)
-      setError(err.response?.data?.detail || 'Failed to validate API key')
+      setError(err.response?.data?.detail || '验证 API 密钥失败')
     } finally {
       setIsValidating(false)
       setIsSaving(false)
@@ -63,7 +63,7 @@ export default function SemanticScholarConfig() {
       logger.info('SemanticScholarConfig', 'API key cleared from this tab')
     } catch (err) {
       logger.error('SemanticScholarConfig', 'Failed to delete key', err)
-      setError(err.response?.data?.detail || 'Failed to delete API key')
+      setError(err.response?.data?.detail || '删除 API 密钥失败')
     } finally {
       setIsSaving(false)
     }
@@ -109,11 +109,11 @@ export default function SemanticScholarConfig() {
                 color: 'var(--color-ink)',
               }}
             >
-              API Key
+              API 密钥
             </span>
             {hasKey('semantic_scholar') ? (
               <span className="status-badge status-badge--verified">
-                Set
+                已设置
               </span>
             ) : (
               <span
@@ -122,7 +122,7 @@ export default function SemanticScholarConfig() {
                   color: 'var(--color-muted)',
                 }}
               >
-                Not set
+                未设置
               </span>
             )}
           </div>
@@ -131,7 +131,7 @@ export default function SemanticScholarConfig() {
             size="sm"
             onClick={() => setIsEditing(true)}
           >
-            {hasKey('semantic_scholar') ? 'Edit' : 'Add'}
+            {hasKey('semantic_scholar') ? '编辑' : '添加'}
           </Button>
         </div>
       ) : (
@@ -142,7 +142,7 @@ export default function SemanticScholarConfig() {
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
             onPaste={(e) => e.stopPropagation()}
-            placeholder={hasKey('semantic_scholar') ? 'Enter new key…' : 'Enter API key…'}
+            placeholder={hasKey('semantic_scholar') ? '输入新密钥…' : '请输入 API 密钥…'}
             className="mono"
             style={inputStyle}
             disabled={isSaving || isValidating}
@@ -172,7 +172,7 @@ export default function SemanticScholarConfig() {
               disabled={isSaving || isValidating || !apiKey.trim()}
               loading={isValidating || isSaving}
             >
-              {isValidating ? 'Validating…' : isSaving ? 'Saving…' : 'Save'}
+              {isValidating ? '验证中…' : isSaving ? '保存中…' : '保存'}
             </Button>
             {hasKey('semantic_scholar') && (
               <Button
@@ -181,7 +181,7 @@ export default function SemanticScholarConfig() {
                 onClick={handleDelete}
                 disabled={isSaving || isValidating}
               >
-                Delete
+                删除
               </Button>
             )}
             <Button
@@ -190,7 +190,7 @@ export default function SemanticScholarConfig() {
               onClick={handleCancel}
               disabled={isSaving || isValidating}
             >
-              Cancel
+              取消
             </Button>
           </div>
         </div>
@@ -203,7 +203,7 @@ export default function SemanticScholarConfig() {
           marginTop: 'var(--space-xs)',
         }}
       >
-        Optional. Stored in memory for this tab only.
+        可选。仅在当前标签页内存中保存。
       </div>
     </div>
   )

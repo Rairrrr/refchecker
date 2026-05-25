@@ -77,7 +77,7 @@ export default function BulkInputZone({
   const handleOpenReviewFetch = useCallback(async () => {
     setOrError(null); setOrResult(null)
     const venue = orVenue.trim()
-    if (!venue) { setOrError('Enter a venue (e.g. iclr2024)'); return }
+    if (!venue) { setOrError('请输入会议名称（例如 iclr2024）'); return }
     setOrFetching(true)
     try {
       const res = await fetchOpenReviewList(venue, orStatus)
@@ -91,7 +91,7 @@ export default function BulkInputZone({
         display_name: data.display_name,
       })
     } catch (e) {
-      setOrError(e.response?.data?.detail || e.message || 'Failed to fetch')
+      setOrError(e.response?.data?.detail || e.message || '获取失败')
     } finally {
       setOrFetching(false)
     }
@@ -125,8 +125,8 @@ export default function BulkInputZone({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-base)' }}>
       {/* Sub-mode toggle */}
       <div className="flex" style={{ gap: 'var(--space-xs)' }}>
-        {renderModeToggle('urls', 'URLs')}
-        {renderModeToggle('files', 'Files / ZIP')}
+        {renderModeToggle('urls', 'URL 列表')}
+        {renderModeToggle('files', '文件 / ZIP')}
       </div>
 
       {/* URLs input */}
@@ -148,14 +148,14 @@ export default function BulkInputZone({
                 marginBottom: 'var(--space-xs)',
               }}
             >
-              Scan an OpenReview venue
+              扫描 OpenReview 会议
             </div>
             <div className="flex flex-wrap items-center" style={{ gap: 'var(--space-xs)' }}>
               <input
                 type="text"
                 value={orVenue}
                 onChange={(e) => setOrVenue(e.target.value)}
-                placeholder="iclr2024, icml2025, aistats2025…"
+                placeholder="iclr2024、icml2025、aistats2025…"
                 disabled={disabled || orFetching}
                 className="mono"
                 style={{
@@ -184,8 +184,8 @@ export default function BulkInputZone({
                   cursor: 'pointer',
                 }}
               >
-                <option value="accepted">accepted</option>
-                <option value="submitted">submitted</option>
+                <option value="accepted">已录用</option>
+                <option value="submitted">已提交</option>
               </select>
               <Button
                 onClick={handleOpenReviewFetch}
@@ -193,7 +193,7 @@ export default function BulkInputZone({
                 variant="secondary"
                 size="sm"
               >
-                {orFetching ? 'Fetching…' : 'Fetch papers'}
+                {orFetching ? '获取中…' : '获取论文'}
               </Button>
             </div>
             {orError && (
@@ -217,12 +217,12 @@ export default function BulkInputZone({
                   marginBottom: 0,
                 }}
               >
-                {orResult.display_name}: fetched{' '}
-                <span className="mono" style={{ color: 'var(--color-ink)' }}>{orResult.count}</span> papers,
-                loaded <span className="mono" style={{ color: 'var(--color-ink)' }}>{orResult.used}</span> into the list
+                {orResult.display_name}：获取到{' '}
+                <span className="mono" style={{ color: 'var(--color-ink)' }}>{orResult.count}</span> 篇论文，
+                已加载 <span className="mono" style={{ color: 'var(--color-ink)' }}>{orResult.used}</span> 篇到列表
                 {orResult.count > orResult.used && (
-                  <> — capped at 50 per batch</>
-                )}.
+                  <> —— 每批最多 50 篇</>
+                )}。
               </p>
             )}
           </div>
@@ -230,7 +230,7 @@ export default function BulkInputZone({
           <textarea
             value={bulkUrls}
             onChange={(e) => setBulkUrls(e.target.value)}
-            placeholder={`Enter one URL or ArXiv ID per line:\n\n2401.12345\nhttps://arxiv.org/abs/2312.00001\n2309.12345v2\n…`}
+            placeholder={`每行输入一个 URL 或 arXiv ID：\n\n2401.12345\nhttps://arxiv.org/abs/2312.00001\n2309.12345v2\n…`}
             disabled={disabled}
             rows={8}
             className="mono"
@@ -256,9 +256,9 @@ export default function BulkInputZone({
                 margin: 0,
               }}
             >
-              <span className="mono" style={{ color: 'var(--color-ink)', fontWeight: 500 }}>{urlCount}</span> paper{urlCount !== 1 ? 's' : ''} to check
+              待核查 <span className="mono" style={{ color: 'var(--color-ink)', fontWeight: 500 }}>{urlCount}</span> 篇论文
               {urlCount > 50 && (
-                <span style={{ color: 'var(--color-status-warning)' }}> · max 50, will be truncated</span>
+                <span style={{ color: 'var(--color-status-warning)' }}> · 最多 50 篇，超出部分将被截断</span>
               )}
             </p>
           )}
@@ -315,7 +315,7 @@ export default function BulkInputZone({
                 marginBottom: 'var(--space-xxs)',
               }}
             >
-              {isDragging ? 'Drop to upload' : 'Drop files or click to select'}
+              {isDragging ? '松开上传' : '拖入文件或点击选择'}
             </p>
             <p
               className="mono"
@@ -325,7 +325,7 @@ export default function BulkInputZone({
                 margin: 0,
               }}
             >
-              .pdf · .txt · .tex · .bib · .bbl · .zip · max 50
+              .pdf · .txt · .tex · .bib · .bbl · .zip · 最多 50 个
             </p>
           </div>
 
@@ -340,7 +340,7 @@ export default function BulkInputZone({
                   className="editorial-caption-upper"
                   style={{ color: 'var(--color-muted)' }}
                 >
-                  <span className="mono" style={{ color: 'var(--color-ink)' }}>{bulkFiles.length}</span> file{bulkFiles.length !== 1 ? 's' : ''} selected
+                  已选择 <span className="mono" style={{ color: 'var(--color-ink)' }}>{bulkFiles.length}</span> 个文件
                 </span>
                 <button
                   onClick={clearAllFiles}
@@ -353,7 +353,7 @@ export default function BulkInputZone({
                     padding: '4px 8px',
                   }}
                 >
-                  Clear all
+                  全部清除
                 </button>
               </div>
               <div
@@ -401,7 +401,7 @@ export default function BulkInputZone({
                       }}
                       onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--color-status-error)' }}
                       onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--color-muted)' }}
-                      title="Remove file"
+                      title="移除文件"
                     >
                       <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

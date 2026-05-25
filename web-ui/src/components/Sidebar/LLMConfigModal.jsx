@@ -126,7 +126,7 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
       setModelSource(res.data.source || 'fallback')
       if (res.data.error) setModelError(res.data.error)
     } catch (err) {
-      setModelError(err.response?.data?.detail || err.message || 'Lookup failed')
+      setModelError(err.response?.data?.detail || err.message || '查询失败')
       setModelOptions([])
       setModelSource(null)
     } finally {
@@ -139,11 +139,11 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
   const handleTestConnection = async () => {
     setTestResult(null)
     if (selectedProvider?.requiresKey && !formData.api_key.trim() && !reusableProviderKey) {
-      setTestResult({ ok: false, message: 'Enter an API key first.' })
+      setTestResult({ ok: false, message: '请先输入 API 密钥。' })
       return
     }
     if (selectedProvider?.requiresEndpoint && !formData.endpoint.trim()) {
-      setTestResult({ ok: false, message: 'Endpoint URL is required.' })
+      setTestResult({ ok: false, message: '需要填写端点 URL。' })
       return
     }
     setTesting(true)
@@ -156,15 +156,15 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
       }
       const res = await validateLLMConfig(payload)
       if (res.data?.valid) {
-        setTestResult({ ok: true, message: res.data.message || res.data.warning || 'Connection successful' })
+        setTestResult({ ok: true, message: res.data.message || res.data.warning || '连接成功' })
       } else {
-        setTestResult({ ok: false, message: res.data?.error || 'Validation failed' })
+        setTestResult({ ok: false, message: res.data?.error || '验证失败' })
       }
     } catch (err) {
       let msg = err.response?.data?.detail
       if (Array.isArray(msg)) msg = msg.map(e => e.msg || JSON.stringify(e)).join(', ')
       else if (msg && typeof msg !== 'string') msg = msg.message || JSON.stringify(msg)
-      setTestResult({ ok: false, message: msg || err.message || 'Test failed' })
+      setTestResult({ ok: false, message: msg || err.message || '测试失败' })
     } finally {
       setTesting(false)
     }
@@ -172,12 +172,12 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
 
   const validate = () => {
     if (selectedProvider?.requiresKey && !editConfig && !formData.api_key.trim() && !hasReusableProviderKey) {
-      setError('API key is required')
+      setError('需要填写 API 密钥')
       return false
     }
 
     if (selectedProvider?.requiresEndpoint && !formData.endpoint.trim()) {
-      setError('Endpoint URL is required')
+      setError('需要填写端点 URL')
       return false
     }
 
@@ -223,7 +223,7 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
           logger.info('LLMConfigModal', 'Validating API connection...', { provider: configData.provider, model: configData.model })
           const response = await validateLLMConfig(validationData)
           if (!response.data.valid) {
-            throw new Error(response.data.error || 'API validation failed')
+            throw new Error(response.data.error || 'API 验证失败')
           }
           if (response.data.warning) {
             logger.warn('LLMConfigModal', 'API validation warning', response.data.warning)
@@ -234,7 +234,7 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
         } catch (validationErr) {
           logger.error('LLMConfigModal', 'API validation failed', validationErr)
           // Handle various error response formats and sanitize output
-          let errorMsg = 'Unknown error'
+          let errorMsg = '未知错误'
           const detail = validationErr.response?.data?.detail
           
           if (detail) {
@@ -250,7 +250,7 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
             } else if (detail.message) {
               errorMsg = detail.message
             } else {
-              errorMsg = 'Validation failed'
+              errorMsg = '验证失败'
             }
           } else if (validationErr.response?.data?.message) {
             errorMsg = validationErr.response.data.message
@@ -262,7 +262,7 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
           errorMsg = errorMsg.replace(/sk-[a-zA-Z0-9-_]+/g, '[REDACTED]')
           errorMsg = errorMsg.replace(/"api_key":\s*"[^"]+"/g, '"api_key":"[REDACTED]"')
           
-          setError(`API validation failed: ${errorMsg}`)
+          setError(`API 验证失败：${errorMsg}`)
           setIsValidating(false)
           setIsSubmitting(false)
           return
@@ -305,7 +305,7 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
       onClose()
     } catch (err) {
       logger.error('LLMConfigModal', 'Failed to save config', err)
-      setError(err.response?.data?.detail || err.message || 'Failed to save configuration')
+      setError(err.response?.data?.detail || err.message || '保存配置失败')
     } finally {
       setIsSubmitting(false)
       setIsValidating(false)
@@ -316,7 +316,7 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
     <Modal 
       isOpen={isOpen} 
       onClose={onClose} 
-      title={editConfig ? 'Edit LLM Configuration' : 'Add LLM Configuration'}
+      title={editConfig ? '编辑 LLM 配置' : '添加 LLM 配置'}
       size="md"
     >
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-base)' }}>
@@ -331,7 +331,7 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
               marginBottom: 'var(--space-xxs)',
             }}
           >
-            Provider
+            供应商
           </label>
           <select
             id="provider"
@@ -360,8 +360,8 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
             }}
           >
             {selectedProvider?.hallucinationCapable
-              ? 'Can be used for extraction and hallucination checks.'
-              : 'Local vLLM is available for extraction only.'}
+              ? '可用于引用提取和编造检测。'
+              : '本地 vLLM 仅支持引用提取。'}
           </p>
         </div>
 
@@ -376,7 +376,7 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
               marginBottom: 'var(--space-xxs)',
             }}
           >
-            Model <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>(optional)</span>
+            模型 <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>（可选）</span>
           </label>
           <div className="flex" style={{ gap: 'var(--space-xs)' }}>
             <input
@@ -387,7 +387,7 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
               autoComplete="off"
               value={formData.model}
               onChange={handleChange}
-              placeholder={selectedProvider?.defaultModel || 'Default model'}
+              placeholder={selectedProvider?.defaultModel || '默认模型'}
               className="flex-1 mono focus:outline-none"
               style={{
                 padding: '8px 12px',
@@ -405,9 +405,9 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
               onClick={handleFetchModels}
               disabled={modelFetching}
               loading={modelFetching}
-              title="Query the provider's /models endpoint with the current API key. Falls back to a curated list when the live lookup isn't supported."
+              title="使用当前 API 密钥查询供应商的 /models 端点。若不支持在线查询，则使用精选的备用列表。"
             >
-              {modelFetching ? 'Loading…' : 'Fetch'}
+              {modelFetching ? '加载中…' : '获取'}
             </Button>
           </div>
           <datalist id="llm-model-options">
@@ -421,10 +421,10 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
             }}
           >
             {modelSource === 'live'
-              ? `Live list from provider (${modelOptions.length} models). You can also type any model id.`
+              ? `来自供应商的实时列表（共 ${modelOptions.length} 个模型）。你也可以手动输入任意模型 ID。`
               : modelSource === 'fallback'
-                ? `Showing curated fallback list (${modelOptions.length} models). Type any model id, or click Fetch with a valid API key.`
-                : `Default: ${selectedProvider?.defaultModel}. Type any model id, or click Fetch to query the provider with your API key.`}
+                ? `显示精选的备用列表（共 ${modelOptions.length} 个模型）。可手动输入任意模型 ID，或使用有效 API 密钥点击「获取」。`
+                : `默认：${selectedProvider?.defaultModel}。可手动输入任意模型 ID，或点击「获取」用 API 密钥查询供应商。`}
           </p>
           {modelError && (
             <p
@@ -434,7 +434,7 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
                 color: 'var(--color-status-error)',
               }}
             >
-              Lookup error: {modelError}
+              查询错误：{modelError}
             </p>
           )}
         </div>
@@ -451,10 +451,10 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
                 marginBottom: 'var(--space-xxs)',
               }}
             >
-              API Key
+              API 密钥
               {editConfig && (
                 <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400, marginLeft: 6 }}>
-                  (leave blank to keep existing)
+                  （留空则保留现有值）
                 </span>
               )}
             </label>
@@ -464,7 +464,7 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
               name="api_key"
               value={formData.api_key}
               onChange={handleChange}
-              placeholder={editConfig ? '••••••••' : hasReusableProviderKey ? 'Reuse existing provider key' : 'Enter API key'}
+              placeholder={editConfig ? '••••••••' : hasReusableProviderKey ? '复用现有供应商密钥' : '请输入 API 密钥'}
               className="w-full mono focus:outline-none"
               style={{
                 padding: '8px 12px',
@@ -483,10 +483,10 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
               }}
             >
               {multiuser
-                ? 'Retrieved from this encrypted browser cache for the local web interface and not stored in the local database or on the server.'
+                ? '密钥从浏览器加密缓存中读取，仅用于本地 Web 界面，不会保存到本地数据库或服务器上。'
                 : hasReusableProviderKey && !editConfig
-                  ? 'Defaults to the existing encrypted provider key in the local RefChecker database.'
-                  : 'Stored encrypted in the local RefChecker database and never shown again.'}
+                  ? '默认使用本地 RefChecker 数据库中已有的加密供应商密钥。'
+                  : '密钥将加密存储在本地 RefChecker 数据库中，且不会再次显示。'}
             </p>
           </div>
         )}
@@ -503,7 +503,7 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
                 marginBottom: 'var(--space-xxs)',
               }}
             >
-              Endpoint URL
+              端点 URL
             </label>
             <input
               type="url"
@@ -575,9 +575,9 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
             onClick={handleTestConnection}
             disabled={isSubmitting || isValidating || testing}
             loading={testing}
-            title="Run a small live call to verify the API key + model before saving"
+            title="保存前发起一次小规模的实时调用，验证 API 密钥与模型是否可用"
           >
-            {testing ? 'Testing…' : 'Test connection'}
+            {testing ? '测试中…' : '测试连接'}
           </Button>
           <div className="flex ml-auto" style={{ gap: 'var(--space-sm)' }}>
             <Button
@@ -586,13 +586,13 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
               onClick={onClose}
               disabled={isSubmitting || isValidating}
             >
-              Cancel
+              取消
             </Button>
             <Button
               type="submit"
               loading={isSubmitting || isValidating}
             >
-              {isValidating ? 'Validating…' : (editConfig ? 'Save Changes' : 'Add Configuration')}
+              {isValidating ? '验证中…' : (editConfig ? '保存修改' : '添加配置')}
             </Button>
           </div>
         </div>

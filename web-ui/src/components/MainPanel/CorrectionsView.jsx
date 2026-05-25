@@ -16,11 +16,11 @@ import { getEffectiveReferenceStatus } from '../../utils/referenceStatus'
  * in useCheckStore.statusFilter so the Summary chips drive both tabs.
  */
 const CATEGORY_META = {
-  error:         { label: 'Errors',        color: 'var(--color-error, #ef4444)' },
-  warning:       { label: 'Warnings',      color: 'var(--color-warning, #f59e0b)' },
-  unverified:    { label: 'Unverified',    color: 'var(--color-text-secondary)' },
-  hallucination: { label: 'Hallucinated',  color: 'var(--color-hallucination, #a855f7)' },
-  suggestion:    { label: 'Suggestions',   color: 'var(--color-suggestion, #3b82f6)' },
+  error:         { label: '错误',        color: 'var(--color-error, #ef4444)' },
+  warning:       { label: '警告',        color: 'var(--color-warning, #f59e0b)' },
+  unverified:    { label: '未核实',      color: 'var(--color-text-secondary)' },
+  hallucination: { label: '疑似编造',    color: 'var(--color-hallucination, #a855f7)' },
+  suggestion:    { label: '建议',        color: 'var(--color-suggestion, #3b82f6)' },
 }
 
 function classifyReference(ref, isCheckComplete) {
@@ -185,7 +185,7 @@ export default function CorrectionsView({ references, isCheckComplete = false, p
     const k = keyFor(ref, i)
     const d = decisions[k]
     if (d?.status === 'edited' && typeof d.text === 'string') return d.text
-    try { return exportReferenceAsStyle(ref, format, i) } catch { return '(could not render)' }
+    try { return exportReferenceAsStyle(ref, format, i) } catch { return '（无法渲染）' }
   }
   const renderCited = (ref, i) => {
     try { return exportReferenceAsStyle(citedShell(ref), format, i) } catch { return '' }
@@ -265,7 +265,7 @@ export default function CorrectionsView({ references, isCheckComplete = false, p
         backgroundColor: 'var(--color-bg-secondary)',
         color: 'var(--color-text-secondary)',
       }}>
-        No corrections needed — every flagged reference has been verified clean.
+        无需更正 —— 所有标记出的引用都已核实无误。
       </div>
     )
   }
@@ -280,25 +280,25 @@ export default function CorrectionsView({ references, isCheckComplete = false, p
         style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-secondary)' }}>
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
-            <strong style={{ color: 'var(--color-text-primary)' }}>{filtered.length}</strong>{' '}
-            of {categorized.length} flagged shown
+            显示 <strong style={{ color: 'var(--color-text-primary)' }}>{filtered.length}</strong>{' '}
+            / 共 {categorized.length} 条标记
             {' · '}
-            <span style={{ color: 'var(--color-success, #22c55e)' }}>{appliedCount} applied</span>
+            <span style={{ color: 'var(--color-success, #22c55e)' }}>已应用 {appliedCount} 条</span>
             {' · '}
-            <span style={{ color: 'var(--color-text-muted)' }}>{rejectedCount} rejected</span>
+            <span style={{ color: 'var(--color-text-muted)' }}>已拒绝 {rejectedCount} 条</span>
             {summaryActive && (
-              <span className="ml-1">— filtered by {statusFilter.join(', ')} (Summary chips)</span>
+              <span className="ml-1">—— 按 {statusFilter.join('、')} 筛选（来自概览标签）</span>
             )}
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <label className="text-xs flex items-center gap-1" style={{ color: 'var(--color-text-secondary)' }}>
               <input type="checkbox" checked={showDiff} onChange={(e) => setShowDiff(e.target.checked)} />
-              Highlight diff
+              高亮差异
             </label>
             <select value={format} onChange={(e) => setFormat(e.target.value)}
               className="px-2 py-1 rounded border text-xs"
               style={{ backgroundColor: 'var(--color-bg-primary)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
-              title="Citation style"
+              title="引用样式"
             >
               {CITATION_STYLES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>
@@ -310,23 +310,23 @@ export default function CorrectionsView({ references, isCheckComplete = false, p
             className="px-3 py-1 rounded text-xs font-medium"
             style={{ backgroundColor: 'var(--color-success, #22c55e)', color: 'white', opacity: filtered.length === 0 ? 0.5 : 1 }}
             type="button"
-          >Apply all visible</button>
+          >应用所有可见项</button>
           <button onClick={resetDecisions} disabled={appliedCount + rejectedCount === 0}
             className="px-3 py-1 rounded text-xs font-medium border"
             style={{ backgroundColor: 'var(--color-bg-primary)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)', opacity: (appliedCount + rejectedCount) === 0 ? 0.5 : 1 }}
             type="button"
-          >Reset decisions</button>
+          >重置选择</button>
           <button onClick={() => copy('__applied__', acceptedText)} disabled={appliedCount === 0}
             className="px-3 py-1 rounded text-xs font-medium border"
             style={{ backgroundColor: 'var(--color-bg-primary)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)', opacity: appliedCount === 0 ? 0.5 : 1 }}
             type="button"
-          >{copiedKey === '__applied__' ? '✓ Copied' : 'Copy applied'}</button>
+          >{copiedKey === '__applied__' ? '✓ 已复制' : '复制已应用项'}
           <button onClick={exportChangedList} disabled={appliedCount === 0}
             className="px-3 py-1 rounded text-xs font-medium"
             style={{ backgroundColor: 'var(--color-accent, #3b82f6)', color: 'white', opacity: appliedCount === 0 ? 0.5 : 1 }}
             type="button"
-            title="Download just the corrections you applied, in the selected style"
-          >Export changed list ({appliedCount})</button>
+            title="按所选样式下载已应用的修正"
+          >导出修改列表 ({appliedCount})</button>
         </div>
       </div>
 
@@ -359,13 +359,13 @@ export default function CorrectionsView({ references, isCheckComplete = false, p
                 }}>
                 <div className="flex items-center gap-2 min-w-0">
                   <strong style={{ color: 'var(--color-text-primary)' }} className="truncate">
-                    [{ref.index ?? '?'}] {ref.title || '(no title)'}
+                    [{ref.index ?? '?'}] {ref.title || '（无标题）'}
                   </strong>
                   <div className="flex gap-1 flex-shrink-0">
                     {tagBadges.map(t => (
                       <span key={t.id} className="text-[10px] px-1.5 py-0.5 rounded-full"
                         style={{ backgroundColor: t.color, color: 'white' }}>
-                        {t.label.replace(/s$/, '')}
+                        {t.label}
                       </span>
                     ))}
                     {decision && (
@@ -376,7 +376,7 @@ export default function CorrectionsView({ references, isCheckComplete = false, p
                           'var(--color-accent, #3b82f6)',
                         color: 'white',
                       }}>
-                        {decision.status}
+                        {decision.status === 'applied' ? '已应用' : decision.status === 'rejected' ? '已拒绝' : decision.status === 'edited' ? '已编辑' : decision.status}
                       </span>
                     )}
                   </div>
@@ -388,21 +388,21 @@ export default function CorrectionsView({ references, isCheckComplete = false, p
                              color: decision?.status === 'applied' ? 'white' : 'var(--color-text-primary)',
                              border: '1px solid var(--color-border)' }}
                     type="button"
-                  >Apply fix</button>
+                  >应用修正</button>
                   <button onClick={() => setDecision(key, { status: 'rejected' })}
                     className="px-2 py-0.5 rounded text-xs"
                     style={{ backgroundColor: decision?.status === 'rejected' ? 'var(--color-text-muted, #94a3b8)' : 'var(--color-bg-primary)',
                              color: decision?.status === 'rejected' ? 'white' : 'var(--color-text-primary)',
                              border: '1px solid var(--color-border)' }}
                     type="button"
-                  >Don't apply</button>
+                  >不应用</button>
                   <button onClick={() => startEditing(key, correctedStr)}
                     className="px-2 py-0.5 rounded text-xs"
                     style={{ backgroundColor: editingKey === key ? 'var(--color-accent, #3b82f6)' : 'var(--color-bg-primary)',
                              color: editingKey === key ? 'white' : 'var(--color-text-primary)',
                              border: '1px solid var(--color-border)' }}
                     type="button"
-                  >Edit</button>
+                  >编辑</button>
                   <button onClick={() => copy(key, correctedStr)}
                     className="px-2 py-0.5 rounded text-xs"
                     style={{ backgroundColor: 'var(--color-bg-primary)', color: 'var(--color-text-primary)', border: '1px solid var(--color-border)' }}
@@ -453,12 +453,12 @@ export default function CorrectionsView({ references, isCheckComplete = false, p
                           className="px-3 py-1 rounded text-xs font-medium"
                           style={{ backgroundColor: 'var(--color-accent, #3b82f6)', color: 'white' }}
                           type="button"
-                        >Save edit</button>
+                        >保存修改</button>
                         <button onClick={cancelEdit}
                           className="px-3 py-1 rounded text-xs font-medium border"
                           style={{ backgroundColor: 'var(--color-bg-primary)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
                           type="button"
-                        >Cancel</button>
+                        >取消</button>
                       </div>
                     </div>
                   ) : (

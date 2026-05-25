@@ -63,7 +63,7 @@ const HistoryItem = memo(function HistoryItem({ item, isSelected, compact = fals
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
   const [isCancelling, setIsCancelling] = useState(false)
 
-  const displayLabel = item.custom_label || item.paper_title || 'Untitled Check'
+  const displayLabel = item.custom_label || item.paper_title || '未命名核查'
   const authorShort = deriveAuthorShort(item)
 
   const isPlaceholder = item.id === -1
@@ -189,15 +189,15 @@ const HistoryItem = memo(function HistoryItem({ item, isSelected, compact = fals
   // We render up to two compact badges (count + glyph). Order: error > warn > unknown > verified.
   const topBadges = []
   if (item.status === 'error') {
-    topBadges.push({ kind: 'error', label: 'Error' })
+    topBadges.push({ kind: 'error', label: '错误' })
   } else if (item.status === 'cancelled') {
-    topBadges.push({ kind: 'warning', label: 'Cancelled' })
+    topBadges.push({ kind: 'warning', label: '已取消' })
   } else if (!isPlaceholder) {
-    if (hallucinationCount > 0) topBadges.push({ kind: 'error', label: hallucinationCount, title: `${hallucinationCount} hallucinated` })
-    if (refsWithErrors > 0) topBadges.push({ kind: 'error', label: refsWithErrors, title: `${refsWithErrors} with errors` })
-    if (refsWithWarningsOnly > 0) topBadges.push({ kind: 'warning', label: refsWithWarningsOnly, title: `${refsWithWarningsOnly} with warnings` })
-    if (refsWithSuggestionsOnly > 0) topBadges.push({ kind: 'unknown', label: refsWithSuggestionsOnly, title: `${refsWithSuggestionsOnly} with suggestions` })
-    if (unverifiedCount > 0) topBadges.push({ kind: 'unknown', label: unverifiedCount, title: `${unverifiedCount} unverified` })
+    if (hallucinationCount > 0) topBadges.push({ kind: 'error', label: hallucinationCount, title: `${hallucinationCount} 条疑似编造` })
+    if (refsWithErrors > 0) topBadges.push({ kind: 'error', label: refsWithErrors, title: `${refsWithErrors} 条存在错误` })
+    if (refsWithWarningsOnly > 0) topBadges.push({ kind: 'warning', label: refsWithWarningsOnly, title: `${refsWithWarningsOnly} 条有警告` })
+    if (refsWithSuggestionsOnly > 0) topBadges.push({ kind: 'unknown', label: refsWithSuggestionsOnly, title: `${refsWithSuggestionsOnly} 条有建议` })
+    if (unverifiedCount > 0) topBadges.push({ kind: 'unknown', label: unverifiedCount, title: `${unverifiedCount} 条未核实` })
     if (isAllVerified) topBadges.push({ kind: 'verified', label: 'OK' })
   }
   // Limit to two visible
@@ -207,8 +207,8 @@ const HistoryItem = memo(function HistoryItem({ item, isSelected, compact = fals
   const refCountText = isPlaceholder
     ? null
     : (isInProgress
-        ? (totalRefs > 0 ? `${processedRefs}/${totalRefs}` : 'extracting')
-        : `${totalRefs} ref${totalRefs === 1 ? '' : 's'}`)
+        ? (totalRefs > 0 ? `${processedRefs}/${totalRefs}` : '提取中')
+        : `${totalRefs} 条引用`)
   const dateText = !isPlaceholder && item.timestamp ? formatDate(item.timestamp) : null
 
   // Active vs. hover background
@@ -246,7 +246,7 @@ const HistoryItem = memo(function HistoryItem({ item, isSelected, compact = fals
           title={authorShort || displayLabel}
         >
           {isPlaceholder
-            ? 'New refcheck'
+            ? '新建核查'
             : (authorShort || displayLabel)}
         </div>
 
@@ -280,7 +280,7 @@ const HistoryItem = memo(function HistoryItem({ item, isSelected, compact = fals
             fill="none"
             viewBox="0 0 24 24"
             style={{ color: 'var(--color-primary)' }}
-            aria-label="In progress"
+            aria-label="进行中"
           >
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
             <path
@@ -403,9 +403,9 @@ const HistoryItem = memo(function HistoryItem({ item, isSelected, compact = fals
               onMouseLeave={(e) => {
                 e.currentTarget.style.backgroundColor = 'var(--color-surface-card)'
               }}
-              title="Cancel this check"
+              title="取消该核查"
             >
-              {isCancelling ? '…' : 'Cancel'}
+              {isCancelling ? '…' : '取消'}
             </button>
           )}
         </div>
@@ -461,7 +461,7 @@ const HistoryItem = memo(function HistoryItem({ item, isSelected, compact = fals
               cursor: 'pointer',
               display: 'inline-flex',
             }}
-            title="Confirm delete"
+            title="确认删除"
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
@@ -479,7 +479,7 @@ const HistoryItem = memo(function HistoryItem({ item, isSelected, compact = fals
               cursor: 'pointer',
               display: 'inline-flex',
             }}
-            title="Cancel"
+            title="取消"
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -514,7 +514,7 @@ const HistoryItem = memo(function HistoryItem({ item, isSelected, compact = fals
             }}
             onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--color-ink)' }}
             onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--color-muted)' }}
-            title="Edit label"
+            title="编辑标签"
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
               <path
@@ -537,7 +537,7 @@ const HistoryItem = memo(function HistoryItem({ item, isSelected, compact = fals
             }}
             onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--color-status-error)' }}
             onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--color-muted)' }}
-            title="Delete"
+            title="删除"
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
               <path

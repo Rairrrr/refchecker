@@ -386,7 +386,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
         <div className="py-3 border-b" style={{ borderColor: 'var(--color-border)' }}>
           <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
             <div>
-              <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>App updates</div>
+              <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>应用更新</div>
               <div className="text-sm mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
                 {version?.app ? `Currently on ${version.app}` : 'Check the manifest for a newer signed build.'}
               </div>
@@ -439,7 +439,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
       {/* Theme Setting */}
       <div className="flex items-center justify-between py-3 border-b" style={{ borderColor: 'var(--color-border)' }}>
         <div>
-          <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>Theme</div>
+          <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>主题</div>
         </div>
         <div className="relative">
           <select
@@ -453,9 +453,9 @@ export default function SettingsPanel({ theme, onThemeChange }) {
               minWidth: '120px'
             }}
           >
-            <option value="system">System</option>
-            <option value="dark">Dark</option>
-            <option value="light">Light</option>
+            <option value="system">跟随系统</option>
+            <option value="dark">深色</option>
+            <option value="light">浅色</option>
           </select>
           <svg 
             className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none" 
@@ -835,7 +835,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
       <div className="py-3 border-b" style={{ borderColor: 'var(--color-border)' }}>
         <div className="flex items-center justify-between mb-1">
           <div>
-            <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>Semantic Scholar API Key</div>
+            <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>Semantic Scholar API 密钥</div>
             <div className="text-sm mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
               Optional. Increases rate limits for reference verification.
             </div>
@@ -875,7 +875,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                 type="password"
                 value={ssApiKey}
                 onChange={(e) => setSsApiKey(e.target.value)}
-                placeholder="Enter API key…"
+                placeholder="输入 API 密钥…"
                 className="flex-1 px-2 py-1.5 text-sm rounded border"
                 style={{
                   backgroundColor: 'var(--color-bg-primary)',
@@ -949,7 +949,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
-            <span className="font-semibold" style={{ color: 'var(--color-text-primary)' }}>Settings</span>
+            <span className="font-semibold" style={{ color: 'var(--color-text-primary)' }}>设置</span>
           </div>
           
           {/* Nav items */}

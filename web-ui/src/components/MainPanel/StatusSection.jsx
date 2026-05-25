@@ -136,19 +136,19 @@ function renderSourceMethodLine({
   const bibliographyLink = checkId ? `${API_BASE}/api/bibliography/${checkId}` : null
 
   if (['bbl', 'bib'].includes(lowerKind)) {
-    let labelPrefix = 'ArXiv'
+    let labelPrefix = 'arXiv'
     if (sourceType === 'text') {
-      labelPrefix = 'Pasted'
+      labelPrefix = '粘贴的'
     } else if (sourceType === 'file') {
-      labelPrefix = 'Uploaded'
+      labelPrefix = '上传的'
     }
-    const label = `${labelPrefix} .${lowerKind} file`
+    const label = `${labelPrefix} .${lowerKind} 文件`
     return (
       <p 
         className="text-sm"
         style={{ color: 'var(--color-text-muted)' }}
       >
-        Extraction:{' '}
+        提取方式：{' '}
         {bibliographyLink ? (
           <a 
             href={bibliographyLink}
@@ -173,7 +173,7 @@ function renderSourceMethodLine({
         className="text-sm"
         style={{ color: 'var(--color-text-muted)' }}
       >
-        Extraction: <span style={extractionValueStyle}>PDF extraction</span>
+        提取方式：<span style={extractionValueStyle}>PDF 提取</span>
       </p>
     )
   }
@@ -184,7 +184,7 @@ function renderSourceMethodLine({
         className="text-sm"
         style={{ color: 'var(--color-text-muted)' }}
       >
-        Extraction: <span style={extractionValueStyle}>GROBID fallback</span>
+        提取方式：<span style={extractionValueStyle}>GROBID 备用方案</span>
       </p>
     )
   }
@@ -195,7 +195,7 @@ function renderSourceMethodLine({
         className="text-sm"
         style={{ color: 'var(--color-text-muted)' }}
       >
-        Extraction: <span style={extractionValueStyle}>LLM extraction</span>
+        提取方式：<span style={extractionValueStyle}>LLM 提取</span>
       </p>
     )
   }
@@ -206,7 +206,7 @@ function renderSourceMethodLine({
         className="text-sm"
         style={{ color: 'var(--color-text-muted)' }}
       >
-        Extraction:{' '}
+        提取方式：{' '}
         <a 
           href={`${API_BASE}/api/text/${checkId}`}
           target="_blank"
@@ -215,7 +215,7 @@ function renderSourceMethodLine({
           style={extractionValueStyle}
           onClick={(e) => e.stopPropagation()}
         >
-          Pasted text
+          粘贴的文本
         </a>
       </p>
     )
@@ -227,7 +227,7 @@ function renderSourceMethodLine({
         className="text-sm"
         style={{ color: 'var(--color-text-muted)' }}
       >
-        Extraction: <span style={extractionValueStyle}>Cached bibliography</span>
+        提取方式：<span style={extractionValueStyle}>缓存的参考文献</span>
       </p>
     )
   }
@@ -338,20 +338,20 @@ export default function StatusSection() {
     // Build status message based on state
     if (displayStatus === 'in_progress') {
       if (displayProcessedRefs > 0 && displayProcessedRefs >= displayTotalRefs && displayTotalRefs > 0) {
-        displayMessage = 'Finishing hallucination check...'
+        displayMessage = '正在完成编造检测…'
       } else if (displayProcessedRefs > 0) {
-        displayMessage = `Processed ${displayProcessedRefs} of ${displayTotalRefs} references...`
+        displayMessage = `已处理 ${displayProcessedRefs} / ${displayTotalRefs} 条引用…`
       } else if (displayTotalRefs > 0) {
-        displayMessage = `Found ${displayTotalRefs} references, starting verification...`
+        displayMessage = `已找到 ${displayTotalRefs} 条引用，开始核查…`
       } else {
-        displayMessage = 'Extracting references...'
+        displayMessage = '正在提取引用…'
       }
     } else if (displayStatus === 'completed') {
-      displayMessage = `Completed • ${displayTotalRefs} references checked`
+      displayMessage = `已完成 · 共核查 ${displayTotalRefs} 条引用`
     } else if (displayStatus === 'cancelled') {
-      displayMessage = 'Check cancelled'
+      displayMessage = '核查已取消'
     } else if (displayStatus === 'error') {
-      displayMessage = 'Check failed'
+      displayMessage = '核查失败'
     }
   }
 
@@ -458,7 +458,7 @@ export default function StatusSection() {
       const imgElement = (
         <img
           src={thumbnailUrl}
-          alt="Paper thumbnail"
+          alt="论文缩略图"
           style={{
             width: '100%',
             height: '100%',
@@ -474,7 +474,7 @@ export default function StatusSection() {
       return (
         <button
           type="button"
-          title="Click to enlarge"
+          title="点击放大"
           onClick={(e) => {
             e.stopPropagation()
             setShowThumbnailOverlay(true)
@@ -505,7 +505,7 @@ export default function StatusSection() {
           href={linkUrl || thumbnailInfo.thumbnailUrl}
           target="_blank"
           rel="noopener noreferrer"
-          title={`View on ArXiv: ${thumbnailInfo.arxivId}`}
+          title={`在 arXiv 上查看：${thumbnailInfo.arxivId}`}
           onClick={(e) => e.stopPropagation()}
           style={{
             ...thumbnailStyle,
@@ -548,7 +548,7 @@ export default function StatusSection() {
             href={linkUrl}
             target="_blank"
             rel="noopener noreferrer"
-            title="View PDF"
+            title="查看 PDF"
             onClick={(e) => e.stopPropagation()}
             style={{
               ...thumbnailStyle,
@@ -575,7 +575,7 @@ export default function StatusSection() {
             <line x1="16" y1="17" x2="8" y2="17"/>
           </svg>
           <div style={{ fontSize: '8px', marginTop: '2px', color: 'var(--color-text-muted)' }}>
-            Text
+            文本
           </div>
         </div>
       )
@@ -586,7 +586,7 @@ export default function StatusSection() {
             href={textLinkUrl}
             target="_blank"
             rel="noopener noreferrer"
-            title="View pasted text"
+            title="查看粘贴的文本"
             onClick={(e) => e.stopPropagation()}
             style={{
               ...thumbnailStyle,
@@ -611,7 +611,7 @@ export default function StatusSection() {
             <path d="M14 2v6h6"/>
           </svg>
           <div style={{ fontSize: '8px', marginTop: '2px', color: 'var(--color-text-muted)' }}>
-            File
+            文件
           </div>
         </div>
       )
@@ -622,7 +622,7 @@ export default function StatusSection() {
             href={fileLinkUrl}
             target="_blank"
             rel="noopener noreferrer"
-            title="View uploaded file"
+            title="查看上传的文件"
             onClick={(e) => e.stopPropagation()}
             style={{
               ...thumbnailStyle,
@@ -644,7 +644,7 @@ export default function StatusSection() {
           href={thumbnailInfo.url}
           target="_blank"
           rel="noopener noreferrer"
-          title="Open URL"
+          title="打开链接"
           onClick={(e) => e.stopPropagation()}
           style={{
             ...thumbnailStyle,
@@ -695,7 +695,7 @@ export default function StatusSection() {
               className="font-medium"
               style={{ color: 'var(--color-text-primary)' }}
             >
-              Loading check details...
+              正在加载核查详情…
             </h3>
           </div>
         </div>
@@ -851,7 +851,7 @@ export default function StatusSection() {
                   className="text-sm"
                   style={{ color: 'var(--color-text-muted)' }}
                 >
-                  Extraction:{' '}
+                  提取方式：{' '}
                   <a 
                     href={`${API_BASE}/api/text/${selectedCheckId}`}
                     target="_blank"
@@ -872,7 +872,7 @@ export default function StatusSection() {
                   className="text-sm"
                   style={{ color: 'var(--color-text-muted)' }}
                 >
-                  Extraction:{' '}
+                  提取方式：{' '}
                   <a 
                     href={`${API_BASE}/api/file/${selectedCheckId}`}
                     target="_blank"
@@ -881,7 +881,7 @@ export default function StatusSection() {
                     style={extractionValueStyle}
                     onClick={(e) => e.stopPropagation()}
                   >
-                    Uploaded file
+                    上传的文件
                   </a>
                 </p>
               )
@@ -895,7 +895,7 @@ export default function StatusSection() {
               className="text-sm"
               style={{ color: 'var(--color-text-muted)' }}
             >
-              Extraction Model:{' '}
+              提取模型：{' '}
               <span style={{ color: 'var(--color-text-secondary)', fontWeight: 600 }}>
                 {displayLlmLabel}
               </span>
@@ -906,7 +906,7 @@ export default function StatusSection() {
               className="text-sm"
               style={{ color: 'var(--color-text-muted)' }}
             >
-              Hallucination Model:{' '}
+              编造检测模型：{' '}
               <span style={{ color: 'var(--color-text-secondary)', fontWeight: 600 }}>
                 {displayHallucinationLabel}
               </span>
@@ -951,7 +951,7 @@ export default function StatusSection() {
                 if (viewedCheckSessionId === sessionId) {
                   storeCancelCheck()
                 }
-                setError(error.response?.data?.detail || error.message || 'Failed to cancel')
+                setError(error.response?.data?.detail || error.message || '取消失败')
               }
             }}
             className="px-3 py-2 text-sm font-medium rounded transition-colors cursor-pointer hover:opacity-80"
@@ -968,7 +968,7 @@ export default function StatusSection() {
               e.currentTarget.style.color = 'var(--color-error)'
             }}
           >
-            Cancel
+            取消
           </button>
         )}
       </div>
@@ -991,9 +991,9 @@ export default function StatusSection() {
             className="text-xs mt-1"
             style={{ color: 'var(--color-text-muted)' }}
           >
-            {displayTotalRefs > 0 
-              ? `${Math.round(displayProgress)}% complete`
-              : 'Starting...'}
+            {displayTotalRefs > 0
+              ? `已完成 ${Math.round(displayProgress)}%`
+              : '正在启动…'}
           </p>
         </div>
       )}
@@ -1010,7 +1010,7 @@ export default function StatusSection() {
               type="button"
               onClick={() => setShowThumbnailOverlay(false)}
               className="absolute top-4 right-4 w-10 h-10 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors z-10"
-              title="Close (Esc)"
+              title="关闭（Esc）"
             >
               <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -1018,7 +1018,7 @@ export default function StatusSection() {
             </button>
             <img
               src={previewUrl || thumbnailUrl}
-              alt="Paper preview"
+              alt="论文预览"
               style={{ maxWidth: '95vw', maxHeight: '95vh', objectFit: 'contain' }}
               className="rounded-lg shadow-2xl"
               onClick={(e) => e.stopPropagation()}

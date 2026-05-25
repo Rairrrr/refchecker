@@ -100,7 +100,7 @@ export default function LoginPage() {
             style={{ color: 'var(--color-link)' }}
           >
             <GitHubIcon />
-            <span>View the project on GitHub</span>
+            <span>在 GitHub 上查看项目</span>
           </a>
         </div>
 
@@ -131,7 +131,7 @@ export default function LoginPage() {
                   onClick={handleGoogle}
                   loading={isRedirecting && redirectTarget === 'google'}
                   disabled={isRedirecting}
-                  label="Continue with Google"
+                  label="使用 Google 继续"
                   icon={<GoogleIcon />}
                 />
               )}
@@ -140,7 +140,7 @@ export default function LoginPage() {
                   onClick={handleGithub}
                   loading={isRedirecting && redirectTarget === 'github'}
                   disabled={isRedirecting}
-                  label="Continue with GitHub"
+                  label="使用 GitHub 继续"
                   icon={<GitHubIcon />}
                 />
               )}
@@ -149,7 +149,7 @@ export default function LoginPage() {
                   onClick={handleMicrosoft}
                   loading={isRedirecting && redirectTarget === 'microsoft'}
                   disabled={isRedirecting}
-                  label="Continue with Microsoft"
+                  label="使用 Microsoft 继续"
                   icon={<MicrosoftIcon />}
                 />
               )}

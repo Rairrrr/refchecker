@@ -138,7 +138,7 @@ function CollapsibleText({ text }) {
       {needsCollapse && (
         <button
           onClick={() => setExpanded(e => !e)}
-          title={expanded ? 'Collapse' : 'Expand'}
+          title={expanded ? '收起' : '展开'}
           onMouseEnter={e => {
             e.currentTarget.style.background = 'var(--color-bg-hover, #3a3a3a)'
             e.currentTarget.style.borderColor = 'var(--color-text-secondary, #aaa)'
@@ -255,16 +255,16 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
   // muted tone so the spinner never dominates the layout.
   const getStatusToken = () => {
     switch (status) {
-      case 'verified':       return { color: 'var(--color-status-verified)', bg: 'var(--color-status-verified-bg)', label: 'Verified',         glyph: '✓', badge: 'verified' }
-      case 'warning':        return { color: 'var(--color-status-warning)',  bg: 'var(--color-status-warning-bg)',  label: 'Field mismatch',   glyph: '⚠', badge: 'warning'  }
-      case 'error':          return { color: 'var(--color-status-error)',    bg: 'var(--color-status-error-bg)',    label: 'Error',            glyph: '✕', badge: 'error'    }
-      case 'hallucination':  return { color: 'var(--color-status-error)',    bg: 'var(--color-status-error-bg)',    label: 'Likely hallucinated', glyph: '🚩', badge: 'error' }
-      case 'suggestion':     return { color: 'var(--color-status-unknown)',  bg: 'var(--color-status-unknown-bg)',  label: 'Suggestion',       glyph: 'ⓘ', badge: 'unknown'  }
-      case 'unverified':     return { color: 'var(--color-status-unknown)',  bg: 'var(--color-status-unknown-bg)',  label: 'Unverified',       glyph: '?',      badge: 'unknown'  }
-      case 'unchecked':      return { color: 'var(--color-muted)',           bg: 'var(--color-surface-strong)',     label: 'Not checked',      glyph: '–', badge: 'unknown'  }
-      case 'checking':       return { color: 'var(--color-muted-soft)',      bg: 'var(--color-surface-strong)',     label: 'Checking',         glyph: '',       badge: 'unknown'  }
-      case 'pending':        return { color: 'var(--color-muted-soft)',      bg: 'var(--color-surface-strong)',     label: 'Queued',           glyph: '',       badge: 'unknown'  }
-      default:               return { color: 'var(--color-muted)',           bg: 'var(--color-surface-strong)',     label: 'Unknown',          glyph: '?',      badge: 'unknown'  }
+      case 'verified':       return { color: 'var(--color-status-verified)', bg: 'var(--color-status-verified-bg)', label: '已核实',         glyph: '✓', badge: 'verified' }
+      case 'warning':        return { color: 'var(--color-status-warning)',  bg: 'var(--color-status-warning-bg)',  label: '字段不一致',   glyph: '⚠', badge: 'warning'  }
+      case 'error':          return { color: 'var(--color-status-error)',    bg: 'var(--color-status-error-bg)',    label: '错误',            glyph: '✕', badge: 'error'    }
+      case 'hallucination':  return { color: 'var(--color-status-error)',    bg: 'var(--color-status-error-bg)',    label: '高度疑似编造', glyph: '🚩', badge: 'error' }
+      case 'suggestion':     return { color: 'var(--color-status-unknown)',  bg: 'var(--color-status-unknown-bg)',  label: '建议',       glyph: 'ⓘ', badge: 'unknown'  }
+      case 'unverified':     return { color: 'var(--color-status-unknown)',  bg: 'var(--color-status-unknown-bg)',  label: '未核实',       glyph: '?',      badge: 'unknown'  }
+      case 'unchecked':      return { color: 'var(--color-muted)',           bg: 'var(--color-surface-strong)',     label: '未核查',      glyph: '–', badge: 'unknown'  }
+      case 'checking':       return { color: 'var(--color-muted-soft)',      bg: 'var(--color-surface-strong)',     label: '核查中',         glyph: '',       badge: 'unknown'  }
+      case 'pending':        return { color: 'var(--color-muted-soft)',      bg: 'var(--color-surface-strong)',     label: '等待中',           glyph: '',       badge: 'unknown'  }
+      default:               return { color: 'var(--color-muted)',           bg: 'var(--color-surface-strong)',     label: '未知',          glyph: '?',      badge: 'unknown'  }
     }
   }
 
@@ -312,24 +312,24 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
   // Format URL type for display
   const formatUrlType = (type) => {
     switch (type) {
-      case 'llm_verified': return 'Verified URL'
-      case 'verified_url': return 'Verified URL'
-      case 'semantic_scholar': return 'Verified URL'
-      case 'arxiv': return 'ArXiv URL'
-      case 'doi': return 'DOI URL'
-      case 'openalex': return 'OpenAlex URL'
-      case 'openreview': return 'OpenReview URL'
+      case 'llm_verified': return '已验证链接'
+      case 'verified_url': return '已验证链接'
+      case 'semantic_scholar': return '已验证链接'
+      case 'arxiv': return 'arXiv 链接'
+      case 'doi': return 'DOI 链接'
+      case 'openalex': return 'OpenAlex 链接'
+      case 'openreview': return 'OpenReview 链接'
       default: return 'URL'
     }
   }
 
   const formatWarningType = (type) => {
     switch (type) {
-      case 'author': return 'Author'
-      case 'year': return 'Year'
-      case 'venue': return 'Venue'
-      case 'title': return 'Title'
-      default: return type?.charAt(0).toUpperCase() + type?.slice(1) || 'Unknown'
+      case 'author': return '作者'
+      case 'year': return '年份'
+      case 'venue': return '发表来源'
+      case 'title': return '标题'
+      default: return type?.charAt(0).toUpperCase() + type?.slice(1) || '未知'
     }
   }
 
@@ -339,7 +339,7 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
     ? 'LLM search'
     : reference.matched_database || (
       reference.status === 'verified' && reference.cited_url && !reference.authoritative_urls?.length
-        ? 'Web page'
+        ? '网页'
         : null
     )
 
@@ -435,7 +435,7 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
               className="editorial-display-sm flex-1 min-w-0"
               style={{ color: 'var(--color-ink)', margin: 0, wordBreak: 'break-word' }}
             >
-              {reference.title || reference.cited_url || 'Unknown Title'}
+              {reference.title || reference.cited_url || '未知标题'}
             </h3>
 
             {/* Export button */}
@@ -453,8 +453,8 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
                 }}
                 onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--color-ink)' }}
                 onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--color-muted)' }}
-                title="Copy corrected reference"
-                aria-label="Export reference"
+                title="复制更正后的引用"
+                aria-label="导出引用"
               >
                 <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
@@ -476,9 +476,9 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
                   }}
                 >
                   {[
-                    { fmt: 'markdown', label: 'Markdown' },
-                    { fmt: 'plaintext', label: 'Plain Text' },
-                    { fmt: 'bibtex', label: 'BibTeX' },
+                    { fmt: 'markdown', label: '导出为 Markdown' },
+                    { fmt: 'plaintext', label: '导出为 Plain Text' },
+                    { fmt: 'bibtex', label: '导出为 BibTeX' },
                   ].map(({ fmt, label }) => (
                     <button
                       key={fmt}
@@ -582,7 +582,7 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
                 }}
               >
                 <span className="editorial-caption-upper" style={{ color: 'var(--color-muted)' }}>
-                  Verification
+                  核查结果
                 </span>
                 <div
                   className="flex-1"
@@ -622,8 +622,8 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
                     fontSize: 'var(--type-body-sm)',
                   }}
                 >
-                  {renderPendingSpinner(status === 'checking' ? 'Checking...' : 'Queued')}
-                  <span>{status === 'checking' ? 'Checking…' : 'Queued for check'}</span>
+                  {renderPendingSpinner(status === 'checking' ? '核查中...' : '已排队')}
+                  <span>{status === 'checking' ? '核查中…' : '已排队等待核查'}</span>
                 </div>
               )}
 
@@ -698,10 +698,10 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
                     wordBreak: 'break-word',
                   }}
                 >
-                  <div>Could not verify: {reference.title || 'Unknown'}</div>
+                  <div>无法核实：{reference.title || '未知'}</div>
                   {reference.errors?.find(e => e.error_type === 'unverified') && (
                     <div style={{ marginTop: 'var(--space-xxs)', color: 'var(--color-muted)' }}>
-                      Subreason: {renderTextWithLinks(reference.errors.find(e => e.error_type === 'unverified')?.error_details || 'Paper not found by any checker')}
+                      详细原因：{renderTextWithLinks(reference.errors.find(e => e.error_type === 'unverified')?.error_details || '所有核查器均未找到该论文')}
                     </div>
                   )}
                 </div>
@@ -721,7 +721,7 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
                   <div className="flex items-start" style={{ gap: 'var(--space-xs)' }}>
                     <span aria-hidden="true" style={{ fontSize: '16px', lineHeight: '20px', flexShrink: 0 }}>🚩</span>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div className="editorial-caption-upper">Likely hallucinated</div>
+                      <div className="editorial-caption-upper">高度疑似编造</div>
                       {reference.hallucination_assessment.explanation && (
                         <div style={{ marginTop: 'var(--space-xxs)', fontSize: 'var(--type-body-sm)', color: 'var(--color-status-error)' }}>
                           {reference.hallucination_assessment.explanation}
@@ -766,11 +766,11 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
                     fontSize: 'var(--type-body-sm)',
                   }}
                 >
-                  {renderPendingSpinner('Hallucination check pending')}
+                  {renderPendingSpinner('等待编造检测')}
                   <span>
                     {reference.hallucination_check_pending
-                      ? 'Checking for hallucination with LLM…'
-                      : 'Awaiting LLM hallucination check…'}
+                      ? '正在使用 LLM 检测是否编造…'
+                      : '等待 LLM 编造检测…'}
                   </span>
                 </div>
               )}
@@ -790,7 +790,7 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
 
                 const baseText = (hasParsedCitedActual && typeof parsedDetails?.prefix === 'string')
                   ? parsedDetails.prefix.replace(/:$/, '')
-                  : (warning.error_details || `${formatWarningType(warning.error_type)} mismatch`)
+                  : (warning.error_details || `${formatWarningType(warning.error_type)}不一致`)
 
                 const warningText = versionAnnotation && baseText && !baseText.includes(versionAnnotation)
                   ? `${baseText} ${versionAnnotation}`
@@ -806,12 +806,12 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div className="flex items-baseline flex-wrap" style={{ gap: 'var(--space-xs)' }}>
                           <span className="editorial-caption-upper" style={{ color: 'var(--color-status-warning)' }}>
-                            Warning
+                            警告
                           </span>
                           <span style={{ color: 'var(--color-body)', fontSize: 'var(--type-body)' }}>{warningText}</span>
                         </div>
-                        {(parsedDetails?.cited || warning.cited_value) && renderDiffRow('cited', parsedDetails?.cited || warning.cited_value)}
-                        {(parsedDetails?.actual || warning.actual_value) && renderDiffRow('source says', parsedDetails?.actual || warning.actual_value)}
+                        {(parsedDetails?.cited || warning.cited_value) && renderDiffRow('你的引用', parsedDetails?.cited || warning.cited_value)}
+                        {(parsedDetails?.actual || warning.actual_value) && renderDiffRow('数据库显示', parsedDetails?.actual || warning.actual_value)}
                       </div>
                     </div>
                   </div>
@@ -849,14 +849,14 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div className="flex items-baseline flex-wrap" style={{ gap: 'var(--space-xs)' }}>
                           <span className="editorial-caption-upper" style={{ color: 'var(--color-status-error)' }}>
-                            Error
+                            错误
                           </span>
                           <span style={{ color: 'var(--color-body)', fontSize: 'var(--type-body)' }}>
                             {hasParsedCitedActual ? errorText : renderTextWithLinks(errorText)}
                           </span>
                         </div>
-                        {(parsedDetails?.cited || error.cited_value) && renderDiffRow('cited', parsedDetails?.cited || error.cited_value)}
-                        {(parsedDetails?.actual || error.actual_value) && renderDiffRow('source says', parsedDetails?.actual || error.actual_value)}
+                        {(parsedDetails?.cited || error.cited_value) && renderDiffRow('你的引用', parsedDetails?.cited || error.cited_value)}
+                        {(parsedDetails?.actual || error.actual_value) && renderDiffRow('数据库显示', parsedDetails?.actual || error.actual_value)}
                       </div>
                     </div>
                   </div>
@@ -874,7 +874,7 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div className="flex items-baseline flex-wrap" style={{ gap: 'var(--space-xs)' }}>
                         <span className="editorial-caption-upper" style={{ color: 'var(--color-status-unknown)' }}>
-                          Suggestion
+                          建议
                         </span>
                         <span style={{ color: 'var(--color-body)', fontSize: 'var(--type-body)' }}>
                           {renderTextWithLinks(suggestion.suggestion_details || suggestion)}

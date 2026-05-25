@@ -107,7 +107,7 @@ export default function HistoryList() {
               d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
             />
           </svg>
-          <span>Loading…</span>
+          <span>加载中…</span>
         </div>
         {showTimeoutMessage && (
           <p
@@ -117,9 +117,9 @@ export default function HistoryList() {
               color: 'var(--color-muted-soft)',
             }}
           >
-            Taking longer than expected…
+            耗时比预期更久…
             <br />
-            Check if the backend is running on port 8000
+            请检查后端是否运行在 8000 端口
           </p>
         )}
       </div>
@@ -157,7 +157,7 @@ export default function HistoryList() {
             margin: 0,
           }}
         >
-          Failed to connect to backend
+          连接后端失败
         </p>
         <p
           style={{
@@ -166,7 +166,7 @@ export default function HistoryList() {
             color: 'var(--color-muted)',
           }}
         >
-          Make sure the server is running
+          请确认服务器正在运行
         </p>
       </div>
     )
@@ -197,7 +197,7 @@ export default function HistoryList() {
           />
         </svg>
         <p style={{ fontSize: 'var(--type-body-sm)', margin: 0 }}>
-          No checks yet
+          暂无核查记录
         </p>
         <p
           style={{
@@ -206,7 +206,7 @@ export default function HistoryList() {
             color: 'var(--color-muted-soft)',
           }}
         >
-          Start a check to see history
+          开始核查后将显示历史记录
         </p>
       </div>
     )

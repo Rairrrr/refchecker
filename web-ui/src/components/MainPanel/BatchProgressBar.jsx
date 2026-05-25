@@ -59,7 +59,7 @@ export default function BatchProgressBar({ batchChecks, batchLabel }) {
             className="editorial-caption-upper"
             style={{ color: 'var(--color-muted)' }}
           >
-            Batch
+            批次
           </span>
           <h3
             style={{
@@ -72,11 +72,11 @@ export default function BatchProgressBar({ batchChecks, batchLabel }) {
               whiteSpace: 'nowrap',
             }}
           >
-            {batchLabel || 'Batch processing'}
+            {batchLabel || '批量处理中'}
           </h3>
         </div>
         <span className={statusBadgeClass}>
-          {stats.isComplete ? 'Complete' : `${stats.progress}%`}
+          {stats.isComplete ? '已完成' : `${stats.progress}%`}
         </span>
       </div>
 
@@ -108,7 +108,7 @@ export default function BatchProgressBar({ batchChecks, batchLabel }) {
             className="editorial-caption-upper"
             style={{ color: 'var(--color-muted)' }}
           >
-            Papers
+            论文
           </span>
           <span
             className="mono"
@@ -140,7 +140,7 @@ export default function BatchProgressBar({ batchChecks, batchLabel }) {
                 fontSize: 'var(--type-caption)',
               }}
             >
-              in progress
+              进行中
             </span>
           </div>
         )}
@@ -163,7 +163,7 @@ export default function BatchProgressBar({ batchChecks, batchLabel }) {
                 fontSize: 'var(--type-caption)',
               }}
             >
-              failed
+              失败
             </span>
           </div>
         )}
@@ -175,7 +175,7 @@ export default function BatchProgressBar({ batchChecks, batchLabel }) {
                 className="editorial-caption-upper"
                 style={{ color: 'var(--color-muted)' }}
               >
-                Refs
+                引用
               </span>
               <span
                 className="mono"
@@ -207,7 +207,7 @@ export default function BatchProgressBar({ batchChecks, batchLabel }) {
                     fontSize: 'var(--type-caption)',
                   }}
                 >
-                  errors
+                  错误
                 </span>
               </div>
             )}
@@ -230,7 +230,7 @@ export default function BatchProgressBar({ batchChecks, batchLabel }) {
                     fontSize: 'var(--type-caption)',
                   }}
                 >
-                  warnings
+                  警告
                 </span>
               </div>
             )}
