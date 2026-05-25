@@ -162,14 +162,6 @@ export default function LoginPage() {
         >
           登录即表示你同意将本服务仅用于学术研究目的。
         </p>
-
-        <p
-          className="w-full text-xs text-center italic leading-5"
-          style={{ color: 'var(--color-text-muted)' }}
-        >
-          说明：你输入的 LLM 密钥从浏览器加密缓存中读取，仅在服务器处理请求期间保留在内存中；
-          密钥不会保存到本地数据库或服务器上。
-        </p>
       </div>
     </div>
   )

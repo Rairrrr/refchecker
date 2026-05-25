@@ -195,7 +195,7 @@ function renderSourceMethodLine({
         className="text-sm"
         style={{ color: 'var(--color-text-muted)' }}
       >
-        提取方式：<span style={extractionValueStyle}>LLM 提取</span>
+        提取方式：<span style={extractionValueStyle}>智能解析</span>
       </p>
     )
   }
@@ -890,28 +890,9 @@ export default function StatusSection() {
             return null
           })()}
 
-          {displayLlmLabel && (
-            <p 
-              className="text-sm"
-              style={{ color: 'var(--color-text-muted)' }}
-            >
-              提取模型：{' '}
-              <span style={{ color: 'var(--color-text-secondary)', fontWeight: 600 }}>
-                {displayLlmLabel}
-              </span>
-            </p>
-          )}
-          {displayHallucinationLabel && (
-            <p
-              className="text-sm"
-              style={{ color: 'var(--color-text-muted)' }}
-            >
-              编造检测模型：{' '}
-              <span style={{ color: 'var(--color-text-secondary)', fontWeight: 600 }}>
-                {displayHallucinationLabel}
-              </span>
-            </p>
-          )}
+          {/* LLM provider labels removed — this fork doesn't call any LLM,
+              so showing "extraction model" / "hallucination check model"
+              would only surface stale values from historical checks. */}
           <p 
             className="text-sm"
             style={{ 

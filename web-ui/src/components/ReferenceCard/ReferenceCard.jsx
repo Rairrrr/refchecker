@@ -336,7 +336,7 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
   const hasLlmVerifiedUrl = foundMetadataMatchesCitation || reference.authoritative_urls?.some(urlObj => urlObj.type === 'llm_verified')
 
   const matchedDatabase = hasLlmVerifiedUrl
-    ? 'LLM search'
+    ? 'Web 检索'
     : reference.matched_database || (
       reference.status === 'verified' && reference.cited_url && !reference.authoritative_urls?.length
         ? '网页'
@@ -769,8 +769,8 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
                   {renderPendingSpinner('等待编造检测')}
                   <span>
                     {reference.hallucination_check_pending
-                      ? '正在使用 LLM 检测是否编造…'
-                      : '等待 LLM 编造检测…'}
+                      ? '正在进行深度核查…'
+                      : '等待深度核查…'}
                   </span>
                 </div>
               )}

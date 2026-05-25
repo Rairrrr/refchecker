@@ -50,19 +50,19 @@ export default function DebugPanel() {
   }
 
   const handleClearCache = async () => {
-    if (!confirm('Clear all cached verification results?')) return
+    if (!confirm('确认清除所有缓存的核查结果吗？')) return
     setClearing('cache')
     try {
       await clearCache()
     } catch (err) {
-      alert('Failed to clear cache: ' + (err.response?.data?.detail || err.message))
+      alert('清除缓存失败：' + (err.response?.data?.detail || err.message))
     } finally {
       setClearing(null)
     }
   }
 
   const handleClearDatabase = async () => {
-    if (!confirm('Clear all data (cache + history)? This cannot be undone.')) return
+    if (!confirm('确认清除所有数据（缓存 + 历史记录）吗？此操作不可撤销。')) return
     setClearing('database')
     try {
       const response = await clearDatabase()
@@ -70,7 +70,7 @@ export default function DebugPanel() {
       // Reload to refresh history panel
       window.location.reload()
     } catch (err) {
-      alert('Failed to clear database: ' + (err.response?.data?.detail || err.message))
+      alert('清除数据库失败：' + (err.response?.data?.detail || err.message))
     } finally {
       setClearing(null)
     }
@@ -119,7 +119,7 @@ export default function DebugPanel() {
               className="text-xs px-2 py-0.5 rounded"
               style={{ backgroundColor: '#374151', color: '#9ca3af' }}
             >
-              {filteredLogs.length} entries
+              {filteredLogs.length} 条日志
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -131,7 +131,7 @@ export default function DebugPanel() {
               style={{ backgroundColor: '#374151', color: '#9ca3af' }}
               title="清除核查缓存"
             >
-              {clearing === 'cache' ? '...' : 'Clear Cache'}
+              {clearing === 'cache' ? '...' : '清除缓存'}
             </button>
 
             {/* Clear All button */}
@@ -142,7 +142,7 @@ export default function DebugPanel() {
               style={{ backgroundColor: '#7f1d1d', color: '#fca5a5' }}
               title="清除全部数据（缓存 + 历史）"
             >
-              {clearing === 'database' ? '...' : 'Clear All'}
+              {clearing === 'database' ? '...' : '清除全部'}
             </button>
 
             <div className="w-px h-4 bg-gray-600" />
@@ -170,7 +170,7 @@ export default function DebugPanel() {
                 color: isEnabled ? 'white' : '#9ca3af',
               }}
             >
-              {isEnabled ? 'ON' : 'OFF'}
+              {isEnabled ? '开' : '关'}
             </button>
 
             {/* Clear logs button */}
@@ -179,7 +179,7 @@ export default function DebugPanel() {
               className="text-xs px-2 py-1 rounded"
               style={{ backgroundColor: '#374151', color: '#9ca3af' }}
             >
-              Clear Logs
+              清除日志
             </button>
 
             {/* Close button */}
@@ -201,11 +201,11 @@ export default function DebugPanel() {
         >
           {!isEnabled ? (
             <div className="p-4 text-center text-gray-500">
-              Debug logging is disabled. Click "ON" to enable.
+              调试日志已禁用。点击「开」启用。
             </div>
           ) : filteredLogs.length === 0 ? (
             <div className="p-4 text-center text-gray-500">
-              No logs yet. Start a check to see logs.
+              暂无日志。开始核查后将显示日志。
             </div>
           ) : (
             filteredLogs.map(log => (

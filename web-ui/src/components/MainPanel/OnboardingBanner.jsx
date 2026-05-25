@@ -28,7 +28,8 @@ export default function OnboardingBanner({ onOpenSettings }) {
 
   const hasLlm = Array.isArray(configs) && configs.some(c => c.has_key || c.id)
   const dbPathSet = !!settings?.db_path?.value
-  const allDone = hasLlm && (multiuser || dbPathSet)
+  // hasLlm dropped from the auto-dismiss gate — LLM is no longer required.
+  const allDone = multiuser || dbPathSet
   if (allDone) return null
 
   const dismiss = () => {
@@ -136,9 +137,7 @@ export default function OnboardingBanner({ onOpenSettings }) {
               maxWidth: '60ch',
             }}
           >
-            {multiuser
-              ? '添加 LLM API 密钥可让参考文献解析与编造检测更准确。你也可以直接粘贴 arXiv ID，使用公开 API 即可工作。'
-              : '两个简单步骤能让核查更快、更准确，都是可选的——你可以直接粘贴 arXiv ID，使用公开 API 即可工作。'}
+            拖入 .bib、粘贴文本，或直接粘贴 arXiv ID 即可核查。所有核查走真实学术数据库，不调用任何 LLM。
           </p>
         </div>
 
@@ -162,40 +161,11 @@ export default function OnboardingBanner({ onOpenSettings }) {
       </div>
 
       <ol style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-        <StepItem
-          stepLabel="1"
-          done={hasLlm}
-          title="添加 LLM API 密钥"
-          isFirst
-        >
-          准确解析参考文献和检测编造均需要使用 LLM API 密钥。
-          {multiuser
-            ? '支持 OpenAI、Anthropic、Google 或 Azure。'
-            : '支持 OpenAI、Anthropic、Google、Azure 或本地 vLLM 服务器（local vLLM server）。'}
-          请打开{' '}
-          <button
-            type="button"
-            onClick={() => onOpenSettings?.('LLM')}
-            style={{
-              color: 'var(--color-primary)',
-              background: 'none',
-              border: 'none',
-              padding: 0,
-              cursor: 'pointer',
-              textDecoration: 'underline',
-              textUnderlineOffset: '3px',
-              font: 'inherit',
-            }}
-          >
-            设置 → LLM
-          </button>{' '}
-          粘贴密钥——先点击 <strong style={{ color: 'var(--color-ink)' }}>测试连接</strong>，再点保存。
-        </StepItem>
-
         {!multiuser && (
           <StepItem
-            stepLabel="2"
+            stepLabel="1"
             done={dbPathSet}
+            isFirst
             title="下载离线数据库包（可选） · Download the offline database pack"
           >
             可将核查速度提升 5–10 倍，并支持无需联网即可核查论文。

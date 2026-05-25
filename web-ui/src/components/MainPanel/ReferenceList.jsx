@@ -108,7 +108,7 @@ export default function ReferenceList({ references, isLoading, isCheckComplete =
           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
         </svg>
         <p style={{ color: 'var(--color-text-muted)' }}>
-          Loading references...
+          正在加载参考文献…
         </p>
       </div>
     )
@@ -133,13 +133,13 @@ export default function ReferenceList({ references, isLoading, isCheckComplete =
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
         <p style={{ color: 'var(--color-text-muted)' }}>
-          No references extracted yet
+          暂未提取到参考文献
         </p>
         <p 
           className="text-sm mt-1"
           style={{ color: 'var(--color-text-muted)' }}
         >
-          References will appear here as they are found
+          找到参考文献后将显示在这里
         </p>
       </div>
     )
@@ -161,7 +161,7 @@ export default function ReferenceList({ references, isLoading, isCheckComplete =
           className="font-semibold"
           style={{ color: 'var(--color-text-primary)' }}
         >
-          References ({sortedReferences.length})
+          参考文献（共 {sortedReferences.length} 条）
         </h3>
         {statusFilter.length > 0 && (
           <span 
@@ -171,7 +171,7 @@ export default function ReferenceList({ references, isLoading, isCheckComplete =
               color: 'var(--color-text-secondary)' 
             }}
           >
-            Showing {filteredReferences.length} ({statusFilter.join(', ')})
+            显示 {filteredReferences.length} 条（{statusFilter.join('、')}）
           </span>
         )}
       </div>

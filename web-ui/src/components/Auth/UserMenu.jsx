@@ -42,7 +42,7 @@ export default function UserMenu() {
         {user.avatar_url ? (
           <img
             src={user.avatar_url}
-            alt={user.name || 'User avatar'}
+            alt={user.name || '用户头像'}
             className="w-8 h-8 rounded-full object-cover"
           />
         ) : (
@@ -89,7 +89,7 @@ export default function UserMenu() {
               className="text-xs mt-1 capitalize"
               style={{ color: 'var(--color-text-tertiary, #9ca3af)' }}
             >
-              via {user.provider}
+              通过 {user.provider} 登录
             </p>
           </div>
 
@@ -99,7 +99,7 @@ export default function UserMenu() {
             className="w-full text-left px-4 py-2 text-sm transition-colors hover:bg-red-800 hover:text-white"
             style={{ color: 'var(--color-text-primary)' }}
           >
-            Sign out
+            退出登录
           </button>
         </div>
       )}

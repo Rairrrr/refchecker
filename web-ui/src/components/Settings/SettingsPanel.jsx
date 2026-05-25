@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { useSettingsStore } from '../../stores/useSettingsStore'
 import { useKeyStore } from '../../stores/useKeyStore'
 import { useAuthStore } from '../../stores/useAuthStore'
-import LLMSelector from '../Sidebar/LLMSelector'
 import * as api from '../../utils/api'
 import { logger } from '../../utils/logger'
 import { invokeTauri, isTauri, openExternal } from '../../utils/tauriBridge'
@@ -366,7 +365,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
         <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
       </svg>
     )},
-    { id: 'LLM', label: 'LLM', icon: (
+    { id: 'LLM', label: '核查策略', icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 3.75h4.5M9.75 20.25h4.5M6.75 7.5h10.5a2.25 2.25 0 012.25 2.25v4.5a2.25 2.25 0 01-2.25 2.25H6.75a2.25 2.25 0 01-2.25-2.25v-4.5A2.25 2.25 0 016.75 7.5z" />
         <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h.01M15 12h.01" />
@@ -784,14 +783,14 @@ export default function SettingsPanel({ theme, onThemeChange }) {
     <div className="space-y-4">
       <div className="py-3 border-b" style={{ borderColor: 'var(--color-border)' }}>
         <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>
-          已配置的 LLM
+          核查策略
         </div>
         <div className="text-sm mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
-          本分支已主动停用 LLM —— 我们的产品定位是「不靠 LLM 核查引用」，因为
-          用户之所以选择我们，正是因为他们不信任产出这些引用的 LLM。引用核查只
-          走数据库（Semantic Scholar / CrossRef / OpenAlex / DBLP / ACL Anthology
-          / arXiv / OpenReview / GitHub），无法判定时诚实显示「❓ 无法核实」，
-          而不是让另一个 LLM 凭空给出 ✅/❌。
+          本工具不调用任何大模型来判定引用真伪。所有核查只走真实学术数据库
+          （Semantic Scholar、CrossRef、OpenAlex、DBLP、ACL Anthology、arXiv、
+          OpenReview、GitHub），无法判定时诚实显示「❓ 无法核实」，而不是让模型
+          凭空给出 ✅/❌。理由：你会用这个工具，多半就是因为不信任给你这些引用的
+          模型——再换一个模型来「验证」，等于循环论证。
         </div>
       </div>
 
