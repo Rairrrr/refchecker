@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useConfigStore } from '../../stores/useConfigStore'
 import { useSettingsStore } from '../../stores/useSettingsStore'
 import { useAuthStore } from '../../stores/useAuthStore'
+import { useKeyStore } from '../../stores/useKeyStore'
 import { openExternal, isTauri } from '../../utils/tauriBridge'
 
 /**
@@ -14,9 +15,9 @@ import { openExternal, isTauri } from '../../utils/tauriBridge'
 const DISMISS_KEY = 'refchecker.onboarding.dismissed.v1'
 
 export default function OnboardingBanner({ onOpenSettings }) {
-  const configs = useConfigStore(s => s.configs)
   const settings = useSettingsStore(s => s.settings)
   const multiuser = useAuthStore(s => s.multiuser)
+  const hasKey = useKeyStore(s => s.hasKey)
   const [dismissed, setDismissed] = useState(() => {
     try { return localStorage.getItem(DISMISS_KEY) === '1' } catch { return false }
   })
@@ -26,10 +27,14 @@ export default function OnboardingBanner({ onOpenSettings }) {
 
   if (dismissed) return null
 
-  const hasLlm = Array.isArray(configs) && configs.some(c => c.has_key || c.id)
   const dbPathSet = !!settings?.db_path?.value
-  // hasLlm dropped from the auto-dismiss gate — LLM is no longer required.
-  const allDone = multiuser || dbPathSet
+  const ssKeySet = hasKey?.('semantic_scholar') ?? false
+  // Both onboarding steps are optional. Auto-dismiss once the user has
+  // engaged with at least one (so we stop nagging power users who set
+  // up SS but not the DB pack, or vice versa). Multi-user web installs
+  // don't see the DB step at all, so we auto-dismiss for them once the
+  // SS key is set (or they can click 关闭 to dismiss manually).
+  const allDone = (dbPathSet && ssKeySet) || (multiuser && ssKeySet)
   if (allDone) return null
 
   const dismiss = () => {
@@ -192,9 +197,10 @@ export default function OnboardingBanner({ onOpenSettings }) {
         )}
 
         <StepItem
-          stepLabel="ⓘ"
-          done={false}
-          title="加分项：Semantic Scholar API 密钥"
+          stepLabel={multiuser ? '1' : '2'}
+          done={ssKeySet}
+          isFirst={multiuser}
+          title="Semantic Scholar API 密钥（可选）"
         >
           可将每条引用的核查时间从 5–10 秒缩短到 1–2 秒。可在{' '}
           <button
