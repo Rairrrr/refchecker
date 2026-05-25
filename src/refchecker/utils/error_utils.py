@@ -75,7 +75,7 @@ def format_three_line_mismatch(mismatch_type: str, left: str, right: str) -> str
     Example:
     Title mismatch:
            cited:  'Cited Title'
-           actual: 'Correct Title'
+           source says: 'Correct Title'
 
     Args:
         mismatch_type: The type of mismatch (e.g., "Author 2 mismatch", "Title mismatch")
@@ -92,7 +92,7 @@ def format_three_line_mismatch(mismatch_type: str, left: str, right: str) -> str
     # Use fixed indentation for labels, keeping detail column aligned
     label_indent = "       "  # 7 spaces to indent labels
     
-    return f"{mismatch_type}\n{label_indent}cited:  {left}\n{label_indent}actual: {right}"
+    return f"{mismatch_type}\n{label_indent}cited:  {left}\n{label_indent}source says: {right}"
 
 
 def format_title_mismatch(cited_title: str, verified_title: str) -> str:
@@ -292,7 +292,7 @@ def format_missing_venue(correct_venue: str) -> str:
     """
     # Only show the actual venue with indented label
     label_indent = "       "  # 7 spaces to indent labels
-    return f"Missing venue:\n{label_indent}actual: {correct_venue}"
+    return f"Missing venue:\n{label_indent}source says: {correct_venue}"
 
 
 def create_venue_warning(cited_venue: str, correct_venue: str) -> Dict[str, str]:
@@ -519,12 +519,136 @@ def format_authors_list(authors: List[Dict[str, str]]) -> str:
 def validate_error_dict(error_dict: Dict[str, Any], required_fields: List[str]) -> bool:
     """
     Validate that an error dictionary contains all required fields.
-    
+
     Args:
         error_dict: Error dictionary to validate
         required_fields: List of required field names
-        
+
     Returns:
         True if all required fields are present, False otherwise
     """
     return all(field in error_dict for field in required_fields)
+
+
+def _coerce_int(value: Any) -> Optional[int]:
+    """Best-effort int coercion that returns None on failure."""
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        try:
+            return int(str(value).strip()[:4])
+        except (TypeError, ValueError):
+            return None
+
+
+def _extract_arxiv_id(data: Optional[Dict[str, Any]]) -> Optional[str]:
+    """Pull an arXiv identifier from a paper / reference dict regardless of
+    which field convention the upstream source used."""
+    if not data:
+        return None
+    for key in ('arxiv_id', 'arxivId', 'ArxivId', 'eprint'):
+        value = data.get(key)
+        if value:
+            return str(value)
+    ext = data.get('externalIds') or data.get('external_ids') or {}
+    if isinstance(ext, dict):
+        for key in ('ArXiv', 'arxiv', 'ARXIV', 'arXiv'):
+            value = ext.get(key)
+            if value:
+                return str(value)
+    url = data.get('arxiv_url') or data.get('cited_url') or data.get('url') or ''
+    if isinstance(url, str) and 'arxiv.org' in url.lower():
+        return url
+    return None
+
+
+def downgrade_field_diffs_to_info(
+    verified_data: Optional[Dict[str, Any]],
+    errors: List[Dict[str, Any]],
+    reference: Optional[Dict[str, Any]] = None,
+) -> List[Dict[str, Any]]:
+    """
+    Demote field-level metadata diffs to info when the paper has been identified.
+
+    Philosophy: this tool's primary job is hallucination detection (does
+    this paper exist?), not field-level audit. When a checker successfully
+    matches a paper via title + author similarity, secondary differences
+    like year, venue, or author-count are usually data variations across
+    databases (preprint vs publication year, missing co-authors, different
+    name formats) — not user citation errors. Demote them from
+    error/warning to info so the verdict reflects "paper exists" rather
+    than "paper has wrong fields".
+
+    Year-specific rule: when the cited year and DB year differ by ≤ 1 and
+    the paper has an arXiv preprint, drop the year note entirely. This is
+    the common "preprint year vs publication year" ambiguity (e.g. LoRA:
+    arXiv 2021, ICLR 2022) where both years are legitimate.
+
+    Identity-level issues stay as-is because they suggest the matched
+    paper may not be the cited paper:
+      - title mismatch
+      - first-author mismatch
+      - no matching authors at all
+      - unverified status
+    """
+    if not verified_data or not errors:
+        return errors
+
+    downgradable_field_types = {'year', 'venue', 'author', 'doi'}
+    has_arxiv_preprint = bool(
+        _extract_arxiv_id(verified_data) or _extract_arxiv_id(reference)
+    )
+    cited_year = _coerce_int((reference or {}).get('year'))
+    db_year = _coerce_int(verified_data.get('year'))
+
+    downgraded: List[Dict[str, Any]] = []
+    for raw_issue in errors:
+        issue = dict(raw_issue)
+        details = issue.get('error_details') or issue.get('warning_details') or ''
+        details_lower = details.lower()
+        error_type = issue.get('error_type')
+        warning_type = issue.get('warning_type')
+
+        # Keep identity-level issues — they signal a wrong paper match
+        is_identity_issue = (
+            error_type == 'title'
+            or error_type == 'unverified'
+            or 'author 1 mismatch' in details_lower
+            or 'first author mismatch' in details_lower
+            or 'no matching authors' in details_lower
+            or 'not found in author list' in details_lower
+            or 'not found in cited list' in details_lower
+        )
+        if is_identity_issue:
+            downgraded.append(issue)
+            continue
+
+        # Year evidence rule: drop the note when arXiv preprint exists and
+        # the year discrepancy is within typical preprint-vs-publication
+        # delay (≤ 1 year).
+        is_year_issue = (error_type == 'year' or warning_type == 'year')
+        if (
+            is_year_issue
+            and has_arxiv_preprint
+            and cited_year is not None
+            and db_year is not None
+            and abs(cited_year - db_year) <= 1
+        ):
+            continue
+
+        if error_type in downgradable_field_types:
+            field = issue.pop('error_type')
+            details_msg = issue.pop('error_details', '')
+            issue['info_type'] = field
+            issue['info_details'] = details_msg
+        elif warning_type in downgradable_field_types:
+            field = issue.pop('warning_type')
+            details_msg = issue.pop('warning_details', '')
+            issue['info_type'] = field
+            issue['info_details'] = details_msg
+
+        downgraded.append(issue)
+
+    return downgraded

@@ -552,7 +552,7 @@ class EnhancedHybridReferenceChecker:
                 logger.debug(f"Enhanced Hybrid: Paper published at '{ss_venue}' but cited as arXiv")
                 merged_errors.append({
                     'warning_type': 'venue',
-                    'warning_details': f"Paper was published at venue but cited as arXiv preprint:\n       cited:  arXiv\n       actual: {ss_venue}",
+                    'warning_details': f"Paper was published at venue but cited as arXiv preprint:\n       cited:       arXiv\n       source says: {ss_venue}",
                     'ref_venue_correct': ss_venue
                 })
                 # Also add the venue to merged data
@@ -1219,6 +1219,16 @@ class EnhancedHybridReferenceChecker:
         verified_data, errors, url = self._postprocess_verification(
             verified_data, errors, url, reference,
         )
+
+        # Existence-verifier verdict layer: when a paper has been
+        # identified, demote field-level metadata diffs (year, venue,
+        # author-count) to info notes so they do not generate spurious
+        # ❌/⚠️ on cite formatting differences across data sources.
+        # Identity-level issues (title / first-author / no-matching-authors)
+        # are preserved because they may indicate a wrong paper match.
+        from refchecker.utils.error_utils import downgrade_field_diffs_to_info
+        errors = downgrade_field_diffs_to_info(verified_data, errors, reference)
+
         return verified_data, errors, url
 
     def _verify_reference_core(self, reference: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, Any]], Optional[str]]:

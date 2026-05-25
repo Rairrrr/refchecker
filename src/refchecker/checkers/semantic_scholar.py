@@ -26,6 +26,7 @@ Usage:
 import requests
 import time
 import logging
+import random
 import re
 import html
 from typing import Dict, List, Tuple, Optional, Any, Union
@@ -68,9 +69,13 @@ class NonArxivReferenceChecker:
         self._session.headers.update(self.headers)
         
         # Rate limiting parameters
-        self.request_delay = 1.0  # Initial delay between requests (seconds)
-        self.max_retries = 3  # Reduced from 5 to limit timeout accumulation
-        self.backoff_factor = 1.5  # Reduced from 2 for faster retries
+        # Without an API key, the public SS endpoint shares a global rate
+        # pool that's frequently hot; with a key you get ~1 RPS guaranteed.
+        # Set SEMANTIC_SCHOLAR_API_KEY in .env to use a key.
+        self.request_delay = 1.5  # Initial backoff base (seconds)
+        self.max_retries = 5  # Try harder before giving up on the API
+        self.backoff_factor = 2.0  # True exponential backoff (1.5, 3, 6, 12, 24)
+        self.max_wait_seconds = 30.0  # Cap a single wait to avoid hangs
         
         # Track API failures for Enhanced Hybrid Checker
         self._api_failed = False
@@ -81,6 +86,32 @@ class NonArxivReferenceChecker:
         self.arxiv_abs_url = "https://arxiv.org/abs"
         self.arxiv_timeout = 30
     
+    def _compute_429_wait_seconds(self, response: Any, attempt: int) -> float:
+        """Compute backoff wait for a 429 Too Many Requests response.
+
+        Prefers the server-provided ``Retry-After`` header when present
+        (seconds form), otherwise falls back to exponential backoff. Adds
+        ±10%% random jitter to avoid thundering herd when multiple checker
+        instances retry simultaneously, and caps any single wait at
+        ``max_wait_seconds`` to prevent indefinite hangs.
+        """
+        wait = self.request_delay * (self.backoff_factor ** attempt)
+        retry_after = None
+        if response is not None:
+            try:
+                retry_after = response.headers.get('Retry-After')
+            except AttributeError:
+                retry_after = None
+        if retry_after:
+            try:
+                wait = float(retry_after)
+            except (TypeError, ValueError):
+                # HTTP-date variant — fall back to computed backoff
+                pass
+        wait = min(wait, self.max_wait_seconds)
+        wait *= 1.0 + random.uniform(-0.1, 0.1)
+        return max(wait, 0.1)
+
     def search_paper(self, query: str, year: Optional[int] = None) -> List[Dict[str, Any]]:
         """
         Search for papers matching the query
@@ -124,8 +155,11 @@ class NonArxivReferenceChecker:
                 
                 # Check for rate limiting
                 if response.status_code == 429:
-                    wait_time = self.request_delay * (self.backoff_factor ** attempt)
-                    logger.debug(f"Rate limit exceeded. Increasing delay and retrying...")
+                    wait_time = self._compute_429_wait_seconds(response, attempt)
+                    logger.debug(
+                        f"Rate limit exceeded (429). Waiting {wait_time:.1f}s "
+                        f"(attempt {attempt + 1}/{self.max_retries})..."
+                    )
                     time.sleep(wait_time)
                     continue
                 
@@ -170,8 +204,11 @@ class NonArxivReferenceChecker:
                 
                 # Check for rate limiting
                 if response.status_code == 429:
-                    wait_time = self.request_delay * (self.backoff_factor ** attempt)
-                    logger.debug(f"Rate limit exceeded. Increasing delay and retrying...")
+                    wait_time = self._compute_429_wait_seconds(response, attempt)
+                    logger.debug(
+                        f"Rate limit exceeded (429). Waiting {wait_time:.1f}s "
+                        f"(attempt {attempt + 1}/{self.max_retries})..."
+                    )
                     time.sleep(wait_time)
                     continue
                 
