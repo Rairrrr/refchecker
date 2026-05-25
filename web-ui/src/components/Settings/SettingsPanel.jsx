@@ -70,7 +70,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
   const handleCheckForUpdates = async () => {
     setUpdateStatus(null)
     if (!isTauri()) {
-      setUpdateStatus({ kind: 'info', text: 'Update checks only work inside the desktop app.' })
+      setUpdateStatus({ kind: 'info', text: '更新检查仅在桌面应用内可用。' })
       return
     }
     setUpdateChecking(true)
@@ -78,17 +78,17 @@ export default function SettingsPanel({ theme, onThemeChange }) {
       // Returns null when no update, or { available, current_version, version, ... }
       const update = await invokeTauri('plugin:updater|check')
       if (!update || update.available === false) {
-        setUpdateStatus({ kind: 'ok', text: "You're on the latest version." })
+        setUpdateStatus({ kind: 'ok', text: '已经是最新版本。' })
         return
       }
-      setUpdateStatus({ kind: 'info', text: `Downloading ${update.version || 'update'}…` })
+      setUpdateStatus({ kind: 'info', text: `正在下载 ${update.version || '更新'}…` })
       // download_and_install streams progress events back, but we don't
       // need to subscribe — Tauri's dialog config handles the prompt.
       await invokeTauri('plugin:updater|download_and_install', { onEvent: null })
-      setUpdateStatus({ kind: 'ok', text: `Update ${update.version || ''} installed — restarting…` })
+      setUpdateStatus({ kind: 'ok', text: `更新 ${update.version || ''} 已安装，正在重启…` })
       setTimeout(() => { invokeTauri('plugin:process|restart').catch(() => {}) }, 600)
     } catch (err) {
-      const msg = (err && (err.message || err.toString && err.toString())) || 'Update check failed.'
+      const msg = (err && (err.message || err.toString && err.toString())) || '更新检查失败。'
       setUpdateStatus({ kind: 'error', text: msg })
     } finally {
       setUpdateChecking(false)
@@ -132,13 +132,13 @@ export default function SettingsPanel({ theme, onThemeChange }) {
       })
       const result = await response.json()
       if (!response.ok) {
-        setDbPathError(result.detail || 'Failed to save')
+        setDbPathError(result.detail || '保存失败')
       } else {
-        setDbPathSuccess(result.message || 'Saved')
+        setDbPathSuccess(result.message || '已保存')
         fetchSettings()
       }
     } catch (err) {
-      setDbPathError(err.message || 'Failed to save')
+      setDbPathError(err.message || '保存失败')
     } finally {
       setDbPathSaving(false)
     }
@@ -166,7 +166,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
     setDbBuildError(null)
     const databases = Object.entries(dbBuildPick).filter(([, v]) => v).map(([k]) => k)
     if (!databases.length) {
-      setDbBuildError('Pick at least one database to build.')
+      setDbBuildError('请至少选择一个要构建的数据库。')
       return
     }
     setDbBuildStarting(true)
@@ -186,7 +186,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
       fetchSettings()
     } catch (err) {
       const detail = err.response?.data?.detail || err.message
-      setDbBuildError(detail || 'Failed to start')
+      setDbBuildError(detail || '启动失败')
     } finally {
       setDbBuildStarting(false)
     }
@@ -211,16 +211,16 @@ export default function SettingsPanel({ theme, onThemeChange }) {
       if (setting === 'cache_dir') {
         setCacheDirLocal(path)
         setCacheDirError(null)
-        setCacheDirSuccess('Default cache directory created.')
+        setCacheDirSuccess('已创建默认缓存目录。')
         updateSetting('cache_dir', path)
       } else if (setting === 'db_path') {
         setDbPathLocal(path)
         setDbPathError(null)
-        setDbPathSuccess('Default database directory created.')
+        setDbPathSuccess('已创建默认数据库目录。')
       }
       fetchSettings()
     } catch (err) {
-      const msg = err.response?.data?.detail || err.message || 'Failed to auto-create'
+      const msg = err.response?.data?.detail || err.message || '自动创建失败'
       if (setting === 'cache_dir') setCacheDirError(msg)
       else setDbPathError(msg)
     }
@@ -238,13 +238,13 @@ export default function SettingsPanel({ theme, onThemeChange }) {
       })
       const result = await response.json()
       if (!response.ok) {
-        setCacheDirError(result.detail || 'Failed to save')
+        setCacheDirError(result.detail || '保存失败')
       } else {
-        setCacheDirSuccess(result.message || 'Saved')
+        setCacheDirSuccess(result.message || '已保存')
         updateSetting('cache_dir', cacheDirLocal)
       }
     } catch (err) {
-      setCacheDirError(err.message || 'Failed to save')
+      setCacheDirError(err.message || '保存失败')
     } finally {
       setCacheDirSaving(false)
     }
@@ -293,7 +293,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
   // Semantic Scholar API key handlers: browser cache in multi-user, database in single-user.
   const handleSsSave = async () => {
     if (!ssApiKey.trim()) {
-      setSsError('API key cannot be empty')
+      setSsError('API 密钥不能为空')
       return
     }
     try {
@@ -304,7 +304,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
       const validationResponse = await api.validateSemanticScholarKey(ssApiKey.trim())
 
       if (!validationResponse.data.valid) {
-        setSsError(validationResponse.data.message || 'Invalid API key')
+        setSsError(validationResponse.data.message || 'API 密钥无效')
         setSsIsValidating(false)
         return
       }
@@ -324,7 +324,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
       setSsApiKey('')
     } catch (err) {
       logger.error('SettingsPanel', 'Failed to save SS key', err)
-      setSsError(err.response?.data?.detail || 'Failed to save API key')
+      setSsError(err.response?.data?.detail || '保存 API 密钥失败')
     } finally {
       setSsIsValidating(false)
       setSsIsSaving(false)
@@ -360,7 +360,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
   }
 
   const navItems = [
-    { id: 'General', label: 'General', icon: (
+    { id: 'General', label: '通用', icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
         <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -372,7 +372,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
         <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h.01M15 12h.01" />
       </svg>
     )},
-    { id: 'API Keys', label: 'API Keys', icon: (
+    { id: 'API Keys', label: 'API 密钥', icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
       </svg>
@@ -388,7 +388,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
             <div>
               <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>应用更新</div>
               <div className="text-sm mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
-                {version?.app ? `Currently on ${version.app}` : 'Check the manifest for a newer signed build.'}
+                {version?.app ? `当前版本：${version.app}` : '检查版本清单中是否有更新的签名构建。'}
               </div>
             </div>
             <div className="flex gap-2">
@@ -403,7 +403,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                 }}
                 type="button"
               >
-                {updateChecking ? 'Checking…' : 'Check for updates'}
+                {updateChecking ? '检查中…' : '检查更新'}
               </button>
               <button
                 onClick={handleShowReleaseNotes}
@@ -415,7 +415,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                 }}
                 type="button"
               >
-                Show changes
+                查看更新日志
               </button>
             </div>
           </div>
@@ -474,10 +474,10 @@ export default function SettingsPanel({ theme, onThemeChange }) {
       <div className="flex items-center justify-between py-3 border-b" style={{ borderColor: 'var(--color-border)' }}>
         <div>
           <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>
-            {settings.max_concurrent_checks?.label || 'Concurrent Checks'}
+            {settings.max_concurrent_checks?.label || '并发核查数'}
           </div>
           <div className="text-sm mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
-            {settings.max_concurrent_checks?.description || 'Maximum number of references to check simultaneously'}
+            {settings.max_concurrent_checks?.description || '同时核查的最大引用数'}
           </div>
         </div>
         <input
@@ -502,7 +502,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
         <div className="py-3 border-b" style={{ borderColor: 'var(--color-border)' }}>
           <div className="mb-2">
             <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>
-              {settings.db_path.label || 'Local Database'}
+              {settings.db_path.label || '本地数据库'}
             </div>
             <div className="text-sm mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
               {settings.db_path.description}
@@ -532,7 +532,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                 opacity: dbPathSaving ? 0.6 : 1,
               }}
             >
-              {dbPathSaving ? '...' : 'Save'}
+              {dbPathSaving ? '...' : '保存'}
             </button>
             <button
               onClick={() => handleAutoCreate('db_path')}
@@ -543,10 +543,10 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                 borderColor: 'var(--color-border)',
                 color: 'var(--color-text-primary)',
               }}
-              title="Create the default database directory under the app data dir and save it as the setting"
+              title="在应用数据目录下创建默认数据库目录，并将该路径保存为设置项"
               type="button"
             >
-              Use default
+              使用默认值
             </button>
           </div>
           {dbPathError && (
@@ -557,7 +557,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
           )}
           {settings.db_path?.value && settings.db_path?.current_snapshot && (
             <div className="text-xs mt-1" style={{ color: 'var(--color-text-secondary)' }}>
-              Current Semantic Scholar snapshot: {settings.db_path.current_snapshot}
+              当前 Semantic Scholar 快照：{settings.db_path.current_snapshot}
             </div>
           )}
 
@@ -570,7 +570,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
               style={{ color: 'var(--color-accent, #3b82f6)' }}
               type="button"
             >
-              {dbBuildOpen ? 'Hide local database builder' : 'Build local databases (Semantic Scholar, DBLP, OpenAlex)'}
+              {dbBuildOpen ? '隐藏本地数据库构建器' : '构建本地数据库（Semantic Scholar、DBLP、OpenAlex）'}
             </button>
           </div>
 
@@ -580,9 +580,8 @@ export default function SettingsPanel({ theme, onThemeChange }) {
               style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-primary)' }}
             >
               <div className="text-xs mb-2" style={{ color: 'var(--color-text-secondary)' }}>
-                Runs the bundled <code>local_database_updater</code> against the directory above (or
-                a default under the app data dir if blank). First builds can be large (multi-GB) and
-                run in the background — close this panel anytime, status persists.
+                使用内置的 <code>local_database_updater</code> 在上述目录中构建（留空时使用应用数据目录下的默认路径）。
+                首次构建可能占用较大空间（数 GB），任务在后台运行——可随时关闭此面板，状态会自动保留。
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3">
@@ -626,7 +625,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
 
               <div className="flex items-center gap-2 mb-3">
                 <label className="text-sm" style={{ color: 'var(--color-text-primary)' }}>
-                  OpenAlex minimum year
+                  OpenAlex 最早年份
                 </label>
                 <input
                   type="number"
@@ -644,7 +643,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                   }}
                 />
                 <span className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
-                  (caps OpenAlex partitions to keep the dump manageable)
+                  （限制 OpenAlex 分区数量，避免数据集过大）
                 </span>
               </div>
 
@@ -660,11 +659,11 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                   }}
                   type="button"
                 >
-                  {dbBuildStarting ? 'Starting…' : 'Start build'}
+                  {dbBuildStarting ? '启动中…' : '开始构建'}
                 </button>
                 {Object.entries(dbBuildStatus).some(([, s]) => s.status === 'running') && (
                   <span className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
-                    Building in background. Cancel a job from its tag above —
+                    后台构建中。可点击下方标签取消任务 ——
                     {' '}
                     {Object.entries(dbBuildStatus)
                       .filter(([, s]) => s.status === 'running')
@@ -676,7 +675,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                           style={{ color: 'var(--color-accent, #3b82f6)' }}
                           type="button"
                         >
-                          cancel {k}
+                          取消 {k}
                         </button>
                       ))}
                   </span>
@@ -695,7 +694,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                     className="text-xs cursor-pointer"
                     style={{ color: 'var(--color-text-secondary)' }}
                   >
-                    Show last log lines per database
+                    查看每个数据库的最新日志
                   </summary>
                   {Object.entries(dbBuildStatus).map(([k, s]) =>
                     s.log_tail ? (
@@ -723,7 +722,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
         <div className="py-3 border-b" style={{ borderColor: 'var(--color-border)' }}>
           <div className="mb-2">
             <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>
-              {settings.cache_dir.label || 'Cache Directory'}
+              {settings.cache_dir.label || '缓存目录'}
             </div>
             <div className="text-sm mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
               {settings.cache_dir.description}
@@ -753,7 +752,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                 opacity: cacheDirSaving ? 0.6 : 1,
               }}
             >
-              {cacheDirSaving ? '...' : 'Save'}
+              {cacheDirSaving ? '...' : '保存'}
             </button>
             <button
               onClick={() => handleAutoCreate('cache_dir')}
@@ -764,10 +763,10 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                 borderColor: 'var(--color-border)',
                 color: 'var(--color-text-primary)',
               }}
-              title="Create the default cache directory under the app data dir and save it as the setting"
+              title="在应用数据目录下创建默认缓存目录，并将该路径保存为设置项"
               type="button"
             >
-              Use default
+              使用默认值
             </button>
           </div>
           {cacheDirError && (
@@ -785,45 +784,25 @@ export default function SettingsPanel({ theme, onThemeChange }) {
     <div className="space-y-4">
       <div className="py-3 border-b" style={{ borderColor: 'var(--color-border)' }}>
         <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>
-          Configured LLMs
+          已配置的 LLM
         </div>
         <div className="text-sm mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
-          Both selectors use the same configured LLM list. Add, edit, and remove configurations from either selector.
+          本分支已主动停用 LLM —— 我们的产品定位是「不靠 LLM 核查引用」，因为
+          用户之所以选择我们，正是因为他们不信任产出这些引用的 LLM。引用核查只
+          走数据库（Semantic Scholar / CrossRef / OpenAlex / DBLP / ACL Anthology
+          / arXiv / OpenReview / GitHub），无法判定时诚实显示「❓ 无法核实」，
+          而不是让另一个 LLM 凭空给出 ✅/❌。
         </div>
       </div>
 
       <div className="py-3 border-b" style={{ borderColor: 'var(--color-border)' }}>
         <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>
-          Extraction LLM
-        </div>
-        <div className="text-sm mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
-          Used to extract references from PDFs, URLs, and pasted text. Local vLLM is available for extraction in single-user local deployments.
-        </div>
-        <div className="mt-3 max-w-sm">
-          <LLMSelector mode="extraction" />
-        </div>
-      </div>
-
-      <div className="py-3 border-b" style={{ borderColor: 'var(--color-border)' }}>
-        <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>
-          Hallucination LLM
-        </div>
-        <div className="text-sm mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
-          Used for hallucination checks that require web-capable providers: OpenAI, Google, Anthropic, or Azure OpenAI.
-        </div>
-        <div className="mt-3 max-w-sm">
-          <LLMSelector mode="hallucination" />
-        </div>
-      </div>
-
-      <div className="py-3 border-b" style={{ borderColor: 'var(--color-border)' }}>
-        <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>
-          Key Storage
+          密钥存储
         </div>
         <div className="text-sm mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
           {multiuser
-            ? 'Multi-user web UI keys are retrieved from this encrypted browser cache for the local web interface and are not stored in the local database or on the server.'
-            : 'Local web UI keys are encrypted in the local RefChecker database.'}
+            ? '多用户 Web UI 模式下，密钥从浏览器加密缓存中读取，仅用于本地 Web 界面，不会保存到本地数据库或服务器上。'
+            : '本地 Web UI 模式下，密钥加密保存在本地 RefChecker 数据库中。'}
         </div>
       </div>
     </div>
@@ -837,11 +816,11 @@ export default function SettingsPanel({ theme, onThemeChange }) {
           <div>
             <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>Semantic Scholar API 密钥</div>
             <div className="text-sm mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
-              Optional. Increases rate limits for reference verification.
+              可选。可提高引用核查的速率限制。
             </div>
             {multiuser && (
               <div className="text-sm mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
-                Encrypted in this browser cache for the local web interface and not saved on the server.
+                密钥加密保存在浏览器缓存中，仅用于本地 Web 界面，不会保存到服务器上。
               </div>
             )}
           </div>
@@ -852,7 +831,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                 className="text-xs px-2 py-1 rounded cursor-pointer"
                 style={{ color: 'var(--color-accent)' }}
               >
-                {ssHasKey ? 'Edit' : 'Set'}
+                {ssHasKey ? '编辑' : '设置'}
               </button>
               {ssHasKey && (
                 <button
@@ -861,7 +840,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                   className="text-xs px-2 py-1 rounded cursor-pointer"
                   style={{ color: 'var(--color-error)' }}
                 >
-                  Remove
+                  移除
                 </button>
               )}
             </div>
@@ -875,7 +854,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                 type="password"
                 value={ssApiKey}
                 onChange={(e) => setSsApiKey(e.target.value)}
-                placeholder="输入 API 密钥…"
+                placeholder="请输入 API 密钥…"
                 className="flex-1 px-2 py-1.5 text-sm rounded border"
                 style={{
                   backgroundColor: 'var(--color-bg-primary)',
@@ -895,7 +874,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                 className="px-3 py-1.5 text-xs rounded cursor-pointer"
                 style={{ backgroundColor: 'var(--color-accent)', color: 'white', opacity: ssIsSaving || ssIsValidating || !ssApiKey.trim() ? 0.5 : 1 }}
               >
-                {ssIsValidating ? '…' : ssIsSaving ? '…' : 'Save'}
+                {ssIsValidating ? '…' : ssIsSaving ? '…' : '保存'}
               </button>
               <button
                 onClick={handleSsCancel}
@@ -903,7 +882,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                 className="px-3 py-1.5 text-xs rounded border cursor-pointer"
                 style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-secondary)' }}
               >
-                Cancel
+                取消
               </button>
             </div>
             {ssError && (
@@ -971,7 +950,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
           </nav>
 
           <div className="px-4 mt-6 text-xs" style={{ color: 'var(--color-text-muted)' }}>
-            Version {version || '—'}
+            版本 {version || '—'}
           </div>
         </div>
 
@@ -980,7 +959,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
           {/* Header */}
           <div className="px-6 py-4 border-b" style={{ borderColor: 'var(--color-border)' }}>
             <h2 className="text-lg font-semibold" style={{ color: 'var(--color-text-primary)' }}>
-              {activeSection}
+              {navItems.find(n => n.id === activeSection)?.label || activeSection}
             </h2>
           </div>
 

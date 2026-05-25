@@ -1267,6 +1267,19 @@ def run_hallucination_check(
     -------
     dict with verdict/explanation/web_search, or None if no assessment needed.
     """
+    # ── LLM gated off in this fork ──
+    # This fork's product positioning is "verify references WITHOUT trusting
+    # LLMs". Users come here precisely because they don't trust the LLM that
+    # produced their citations in the first place — routing through another
+    # LLM to "verify" would be self-defeating. An honest "❓ couldn't verify"
+    # is preferred over an LLM-blessed false ✅/❌.
+    #
+    # All downstream LLM paths in this function are now dead code; we keep
+    # them in place so the upstream contract is unchanged and the cut is one
+    # line. To re-enable LLM in a private build, delete the next two lines.
+    llm_client = None
+    web_searcher = None
+
     ref_title = error_entry.get('ref_title', '')
     outcome, assessment = pre_screen_hallucination(error_entry)
     logger.debug(f"run_hallucination_check: pre_screen outcome={outcome} ref={ref_title!r}")

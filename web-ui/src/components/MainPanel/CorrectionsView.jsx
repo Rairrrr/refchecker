@@ -320,7 +320,7 @@ export default function CorrectionsView({ references, isCheckComplete = false, p
             className="px-3 py-1 rounded text-xs font-medium border"
             style={{ backgroundColor: 'var(--color-bg-primary)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)', opacity: appliedCount === 0 ? 0.5 : 1 }}
             type="button"
-          >{copiedKey === '__applied__' ? '✓ 已复制' : '复制已应用项'}
+          >{copiedKey === '__applied__' ? '✓ 已复制' : '复制已应用项'}</button>
           <button onClick={exportChangedList} disabled={appliedCount === 0}
             className="px-3 py-1 rounded text-xs font-medium"
             style={{ backgroundColor: 'var(--color-accent, #3b82f6)', color: 'white', opacity: appliedCount === 0 ? 0.5 : 1 }}
@@ -407,14 +407,14 @@ export default function CorrectionsView({ references, isCheckComplete = false, p
                     className="px-2 py-0.5 rounded text-xs"
                     style={{ backgroundColor: 'var(--color-bg-primary)', color: 'var(--color-text-primary)', border: '1px solid var(--color-border)' }}
                     type="button"
-                  >{copiedKey === key ? '✓' : 'Copy'}</button>
+                  >{copiedKey === key ? '✓' : '复制'}</button>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2" style={{ backgroundColor: decisionTint }}>
                 <div className="p-3" style={{ minWidth: 0 }}>
                   <div className="text-[10px] uppercase tracking-wider mb-1" style={{ color: 'var(--color-text-secondary)' }}>
-                    As cited
+                    你的引用
                   </div>
                   <div style={{ color: 'var(--color-text-primary)' }}>
                     {ops ? <DiffSide ops={ops} side="cited" fontFamily={styleFont} /> : (
@@ -431,8 +431,8 @@ export default function CorrectionsView({ references, isCheckComplete = false, p
                 </div>
                 <div className="p-3" style={{ borderLeft: '1px solid var(--color-border)', minWidth: 0 }}>
                   <div className="text-[10px] uppercase tracking-wider mb-1 flex items-center gap-1" style={{ color: 'var(--color-text-secondary)' }}>
-                    Suggested correction
-                    {decision?.status === 'edited' && <span style={{ color: 'var(--color-accent, #3b82f6)' }}>(edited)</span>}
+                    建议的更正
+                    {decision?.status === 'edited' && <span style={{ color: 'var(--color-accent, #3b82f6)' }}>（已编辑）</span>}
                   </div>
                   {editingKey === key ? (
                     <div className="space-y-2">
@@ -473,7 +473,7 @@ export default function CorrectionsView({ references, isCheckComplete = false, p
                   )}
                   {ref.verified_url && (
                     <div className="text-[11px] mt-2" style={{ color: 'var(--color-text-secondary)' }}>
-                      Source: <a href={ref.verified_url} target="_blank" rel="noreferrer">{ref.verified_url}</a>
+                      来源：<a href={ref.verified_url} target="_blank" rel="noreferrer">{ref.verified_url}</a>
                     </div>
                   )}
                 </div>

@@ -66,7 +66,7 @@ export default function LoginPage() {
             className="text-sm text-center"
             style={{ color: 'var(--color-text-secondary)' }}
           >
-            Sign in to check paper references
+            登录以核查论文引用
           </p>
         </div>
 
@@ -75,22 +75,21 @@ export default function LoginPage() {
             className="text-lg font-semibold"
             style={{ color: 'var(--color-text-primary)' }}
           >
-            Verify citations against real sources
+            基于真实来源核实引用
           </h2>
           <p
             className="text-sm leading-6"
             style={{ color: 'var(--color-text-secondary)' }}
           >
-            RefChecker helps researchers inspect paper references, compare citations with
-            authoritative sources, and spot missing, broken, or potentially hallucinated
-            references before publication or review.
+            RefChecker 帮助研究者检查论文引用，将引用与权威来源进行比对，
+            并在论文发表或审稿前发现缺失、失效或可能被编造的参考文献。
           </p>
           <p
             className="text-sm leading-6"
             style={{ color: 'var(--color-text-secondary)' }}
           >
-            It supports URL, arXiv, file, and pasted-text workflows and uses configurable
-            LLM backends to assist with parsing and verification.
+            支持 URL、arXiv、上传文件以及粘贴文本等多种工作流。核查完全走真实学术
+            数据库，不依赖任何 LLM —— 因为如果你信得过 LLM，你就不会需要这个工具。
           </p>
           <a
             href="https://github.com/markrussinovich/refchecker"
@@ -122,7 +121,7 @@ export default function LoginPage() {
         <div className="w-full flex flex-col gap-3">
           {providers.length === 0 ? (
             <p className="text-sm text-center" style={{ color: 'var(--color-text-secondary)' }}>
-              No OAuth providers are configured. Contact your administrator.
+              暂未配置 OAuth 登录方式，请联系管理员。
             </p>
           ) : (
             <>
@@ -161,15 +160,15 @@ export default function LoginPage() {
           className="text-xs text-center"
           style={{ color: 'var(--color-text-tertiary, #9ca3af)' }}
         >
-          By signing in you agree to use this service for research purposes.
+          登录即表示你同意将本服务仅用于学术研究目的。
         </p>
 
         <p
           className="w-full text-xs text-center italic leading-5"
           style={{ color: 'var(--color-text-muted)' }}
         >
-          Note: any LLM keys you enter are retrieved from the encrypted browser cache and only kept in
-          memory on the server while handling requests; they are not stored in the local database or on the server.
+          说明：你输入的 LLM 密钥从浏览器加密缓存中读取，仅在服务器处理请求期间保留在内存中；
+          密钥不会保存到本地数据库或服务器上。
         </p>
       </div>
     </div>
@@ -221,7 +220,7 @@ function SignInButton({ onClick, loading, disabled, label, icon }) {
       ) : (
         icon
       )}
-      <span>{loading ? 'Redirecting…' : label}</span>
+      <span>{loading ? '跳转中…' : label}</span>
     </button>
   )
 }
