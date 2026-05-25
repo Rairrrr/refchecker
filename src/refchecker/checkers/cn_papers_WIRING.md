@@ -1,8 +1,36 @@
 # Wiring: Chinese Academic Checker (`cn_papers.py`)
 
-This document describes **how** to integrate `ChineseAcademicChecker` into
-`enhanced_hybrid_checker.py`. The integration itself is intentionally NOT
-performed in this prototype branch — apply it in a follow-up PR after review.
+> **Status**: Wired into `enhanced_hybrid_checker.py` on the
+> `cplus-existence-verifier` branch (2026-05-25). This doc is the record of
+> the integration design and the verified MVP outcome below.
+
+This document describes **how** `ChineseAcademicChecker` is integrated into
+`enhanced_hybrid_checker.py`, and what coverage the integration actually
+delivers in practice.
+
+## Verified MVP outcome (2026-05-25)
+
+Tested against `test_refs_cn.bib` (5 mixed Chinese references):
+
+| # | Reference                                              | Verdict | Why                                              |
+|---|--------------------------------------------------------|---------|--------------------------------------------------|
+| 1 | He Kaiming, ResNet, CVPR 2016 (English venue)          | ✅      | Semantic Scholar (English title indexed)         |
+| 2 | Tang Jie, AMiner, KDD 2008 (English venue)             | ✅      | Semantic Scholar (DOI direct match)              |
+| 3 | 周志华《机器学习》清华大学出版社 2016 (book)              | ❓      | OpenAlex/CrossRef do not index Chinese books     |
+| 4 | 化盈盈 计算机研究与发展 2020 (CSCD core journal)         | ❓      | CSCD-only journal, no DOI, OpenAlex gap          |
+| 5 | Fabricated Chinese paper                               | ❓      | Correctly not found anywhere                     |
+
+**Net coverage delta from wiring this checker**: 0 references converted from
+❓ to ✅ on this sample. The "Chinese Academic" checker IS being invoked
+(visible in the failure attribution line), but its upstream sources
+(OpenAlex + CrossRef) do not cover the Chinese-language artefacts we tested
+against. This is **by design, not a bug** — see "Known limitations" below.
+
+To actually verify CSCD-core journals and Chinese book monographs, a future
+extension would need AMiner API, CNKI scraping, or Douban/Open Library for
+books. The wiring point in `enhanced_hybrid_checker.py` is in place so any
+such backend can be added to `cn_papers.py` without re-touching the
+orchestration layer.
 
 ## TL;DR
 

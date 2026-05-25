@@ -68,6 +68,7 @@ class EnhancedHybridReferenceChecker:
                  enable_crossref: bool = True,
                  enable_arxiv_citation: bool = True,
                  enable_acl_anthology: bool = True,
+                 enable_cn_papers: bool = True,
                  debug_mode: bool = False,
                  cache_dir: Optional[str] = None):
         """
@@ -81,6 +82,7 @@ class EnhancedHybridReferenceChecker:
             enable_crossref: Whether to use CrossRef API
             enable_arxiv_citation: Whether to use ArXiv Citation checker as authoritative source
             enable_acl_anthology: Whether to use ACL Anthology API
+            enable_cn_papers: Whether to use Chinese Academic checker (OpenAlex zh + CrossRef)
             debug_mode: Whether to enable debug logging
         """
         self.contact_email = contact_email
@@ -163,7 +165,17 @@ class EnhancedHybridReferenceChecker:
                 'acl_anthology', 'ACLAnthologyReferenceChecker', 'ACL Anthology checker',
                 email=contact_email
             )
-        
+
+        # Initialize Chinese Academic checker (CSCD/CSSCI core Chinese journals
+        # via OpenAlex language:zh + CrossRef DOI cross-check). Cheap to leave
+        # on by default — short-circuits to None for non-Chinese references.
+        self.cn_papers = None
+        if enable_cn_papers:
+            self.cn_papers = self._initialize_checker(
+                'cn_papers', 'ChineseAcademicChecker', 'Chinese Academic checker',
+                email=contact_email
+            )
+
         # Google Scholar removed - using more reliable APIs only
 
         # Propagate cache_dir to all sub-checkers for API response caching
@@ -171,7 +183,7 @@ class EnhancedHybridReferenceChecker:
         all_local_checkers = [checker for _, _, checker in self.local_db_checkers]
         for checker in (self.arxiv_citation, *all_local_checkers, self.semantic_scholar,
                         self.openalex, self.crossref, self.openreview, self.dblp,
-                        self.acl_anthology):
+                        self.acl_anthology, self.cn_papers):
             if checker is not None:
                 checker.cache_dir = cache_dir
 
@@ -184,6 +196,7 @@ class EnhancedHybridReferenceChecker:
             'openreview': {'success': 0, 'failure': 0, 'avg_time': 0, 'throttled': 0},
             'dblp': {'success': 0, 'failure': 0, 'avg_time': 0, 'throttled': 0},
             'acl_anthology': {'success': 0, 'failure': 0, 'avg_time': 0, 'throttled': 0},
+            'cn_papers': {'success': 0, 'failure': 0, 'avg_time': 0, 'throttled': 0},
         }
         for checker_key, _, _ in self.local_db_checkers:
             self.api_stats.setdefault(
@@ -209,6 +222,7 @@ class EnhancedHybridReferenceChecker:
             'dblp': threading.Semaphore(2),
             'openreview': threading.Semaphore(2),
             'acl_anthology': threading.Semaphore(2),
+            'cn_papers': threading.Semaphore(2),  # fans out to 2 upstreams per call
         }
         for checker_key, _, _ in self.local_db_checkers:
             self._api_semaphores.setdefault(checker_key, threading.Semaphore(100))
@@ -253,6 +267,7 @@ class EnhancedHybridReferenceChecker:
             'dblp': 'DBLP',
             'openreview': 'OpenReview',
             'acl_anthology': 'ACL Anthology',
+            'cn_papers': 'Chinese Academic',
         }.get(api_name, api_name.replace('_', ' '))
 
     def _annotate_match_source(
@@ -767,7 +782,9 @@ class EnhancedHybridReferenceChecker:
             fallback_apis.append(('dblp', self.dblp))
         if self.acl_anthology:
             fallback_apis.append(('acl_anthology', self.acl_anthology))
-        
+        if self.cn_papers:
+            fallback_apis.append(('cn_papers', self.cn_papers))
+
         if fallback_apis:
             logger.debug(f"Enhanced Hybrid: SS failed, launching {len(fallback_apis)} fallback APIs in parallel")
             futures = {}
@@ -777,7 +794,10 @@ class EnhancedHybridReferenceChecker:
                     futures[api_name] = pool.submit(
                         self._try_api, api_name, api_instance, reference)
             
-            priority = ['crossref', 'openalex', 'dblp', 'acl_anthology']
+            # cn_papers last: generic stack already covers DOI-bearing Chinese
+            # papers via CrossRef; cn_papers only kicks in when nothing else
+            # matches (and short-circuits to None for non-Chinese refs anyway).
+            priority = ['crossref', 'openalex', 'dblp', 'acl_anthology', 'cn_papers']
             for api_name in priority:
                 if api_name not in futures:
                     continue
