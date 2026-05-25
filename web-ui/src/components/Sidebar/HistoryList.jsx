@@ -4,7 +4,10 @@ import HistoryItem from './HistoryItem'
 import BatchGroup from './BatchGroup'
 
 /**
- * Scrollable list of historical checks, with batch grouping
+ * Scrollable list of historical checks, with batch grouping.
+ *
+ * Editorial restyle: hairline dividers between rows, line-icon empty states,
+ * muted typography. No filled cards.
  */
 export default function HistoryList() {
   const { history, selectedCheckId, isLoading, error, scrollTrigger } = useHistoryStore()
@@ -30,7 +33,7 @@ export default function HistoryList() {
   const groupedHistory = useMemo(() => {
     const groups = []
     const batchMap = new Map()
-    
+
     for (const item of history) {
       if (item.batch_id) {
         if (!batchMap.has(item.batch_id)) {
@@ -49,24 +52,24 @@ export default function HistoryList() {
         groups.push({ type: 'single', item })
       }
     }
-    
+
     return groups
   }, [history])
-  
+
   const toggleBatchCollapse = (batchId) => {
     setCollapsedBatches(prev => ({
       ...prev,
       [batchId]: !prev[batchId],
     }))
   }
-  
+
   // Scroll to top when scrollTrigger changes (New Refcheck button clicked)
   useEffect(() => {
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = 0
     }
   }, [scrollTrigger])
-  
+
   // Show a timeout message if loading takes too long
   useEffect(() => {
     if (isLoading && history.length === 0) {
@@ -81,20 +84,40 @@ export default function HistoryList() {
 
   if (isLoading && history.length === 0) {
     return (
-      <div 
-        className="flex-1 flex flex-col items-center justify-center p-4"
-        style={{ color: 'var(--color-text-muted)' }}
+      <div
+        className="flex-1 flex flex-col items-center justify-center text-center"
+        style={{
+          padding: 'var(--space-lg) var(--space-base)',
+          color: 'var(--color-muted)',
+          fontSize: 'var(--type-body-sm)',
+        }}
       >
-        <div className="flex items-center">
-          <svg className="animate-spin h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+        <div className="flex items-center" style={{ gap: 'var(--space-xs)' }}>
+          <svg
+            className="animate-spin w-4 h-4"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={1.5}
+          >
+            <circle className="opacity-25" cx="12" cy="12" r="10" />
+            <path
+              className="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+            />
           </svg>
-          Loading...
+          <span>Loading…</span>
         </div>
         {showTimeoutMessage && (
-          <p className="text-xs mt-2 text-center">
-            Taking longer than expected...
+          <p
+            style={{
+              fontSize: 'var(--type-caption)',
+              marginTop: 'var(--space-xs)',
+              color: 'var(--color-muted-soft)',
+            }}
+          >
+            Taking longer than expected…
             <br />
             Check if the backend is running on port 8000
           </p>
@@ -105,56 +128,125 @@ export default function HistoryList() {
 
   if (error && history.length === 0) {
     return (
-      <div 
-        className="flex-1 flex flex-col items-center justify-center p-4 text-center"
-        style={{ color: 'var(--color-text-muted)' }}
+      <div
+        className="flex-1 flex flex-col items-center justify-center text-center"
+        style={{
+          padding: 'var(--space-lg) var(--space-base)',
+          color: 'var(--color-muted)',
+        }}
       >
-        <svg className="w-12 h-12 mb-3 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        {/* Line warning icon */}
+        <svg
+          className="w-8 h-8"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={1.5}
+          style={{ color: 'var(--color-status-error)', marginBottom: 'var(--space-xs)' }}
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+          />
         </svg>
-        <p className="text-sm text-red-400">Failed to connect to backend</p>
-        <p className="text-xs mt-1">Make sure the server is running</p>
+        <p
+          style={{
+            fontSize: 'var(--type-body-sm)',
+            color: 'var(--color-status-error)',
+            margin: 0,
+          }}
+        >
+          Failed to connect to backend
+        </p>
+        <p
+          style={{
+            fontSize: 'var(--type-caption)',
+            marginTop: 'var(--space-xxs)',
+            color: 'var(--color-muted)',
+          }}
+        >
+          Make sure the server is running
+        </p>
       </div>
     )
   }
 
   if (history.length === 0) {
     return (
-      <div 
-        className="flex-1 flex flex-col items-center justify-center p-4 text-center"
-        style={{ color: 'var(--color-text-muted)' }}
+      <div
+        className="flex-1 flex flex-col items-center justify-center text-center"
+        style={{
+          padding: 'var(--space-lg) var(--space-base)',
+          color: 'var(--color-muted)',
+        }}
       >
-        <svg className="w-12 h-12 mb-3 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        {/* Line clock icon */}
+        <svg
+          className="w-8 h-8"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={1.5}
+          style={{ color: 'var(--color-muted-soft)', marginBottom: 'var(--space-xs)' }}
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+          />
         </svg>
-        <p className="text-sm">No checks yet</p>
-        <p className="text-xs mt-1">Start a check to see history</p>
+        <p style={{ fontSize: 'var(--type-body-sm)', margin: 0 }}>
+          No checks yet
+        </p>
+        <p
+          style={{
+            fontSize: 'var(--type-caption)',
+            marginTop: 'var(--space-xxs)',
+            color: 'var(--color-muted-soft)',
+          }}
+        >
+          Start a check to see history
+        </p>
       </div>
     )
   }
 
   return (
     <div ref={scrollContainerRef} className="flex-1 overflow-y-auto">
-      {groupedHistory.map((group) => {
+      {groupedHistory.map((group, idx) => {
+        const isFirst = idx === 0
         if (group.type === 'batch') {
           return (
-            <BatchGroup
+            <div
               key={group.batch_id}
-              batchId={group.batch_id}
-              batchLabel={group.batch_label}
-              items={group.items}
-              isCollapsed={collapsedBatches[group.batch_id] ?? false}
-              onToggle={() => toggleBatchCollapse(group.batch_id)}
-              selectedCheckId={selectedCheckId}
-            />
+              style={{
+                borderTop: isFirst ? 'none' : '1px solid var(--color-hairline-soft)',
+              }}
+            >
+              <BatchGroup
+                batchId={group.batch_id}
+                batchLabel={group.batch_label}
+                items={group.items}
+                isCollapsed={collapsedBatches[group.batch_id] ?? false}
+                onToggle={() => toggleBatchCollapse(group.batch_id)}
+                selectedCheckId={selectedCheckId}
+              />
+            </div>
           )
         }
         return (
-          <HistoryItem
+          <div
             key={group.item.id}
-            item={group.item}
-            isSelected={group.item.id === selectedCheckId}
-          />
+            style={{
+              borderTop: isFirst ? 'none' : '1px solid var(--color-hairline-soft)',
+            }}
+          >
+            <HistoryItem
+              item={group.item}
+              isSelected={group.item.id === selectedCheckId}
+            />
+          </div>
         )
       })}
     </div>

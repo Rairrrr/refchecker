@@ -5,14 +5,11 @@ import { useAuthStore } from '../../stores/useAuthStore'
 import { openExternal, isTauri } from '../../utils/tauriBridge'
 
 /**
- * First-launch guidance for the app.
+ * First-launch hero + setup steps. Editorial restraint: caption-upper label,
+ * display headline, numbered steps with hairline rule. No emoji, no gradients.
  *
- * Shown above the input section when:
- *  - the user hasn't dismissed it in this browser, AND
- *  - they're missing an LLM config, or in single-user/local mode have no
- *    local database directory configured.
- *
- * Dismissed state persists per-browser via localStorage.
+ * Shown when the user lands cold and is missing config. Dismissed state
+ * persists per-browser via localStorage.
  */
 const DISMISS_KEY = 'refchecker.onboarding.dismissed.v1'
 
@@ -24,8 +21,6 @@ export default function OnboardingBanner({ onOpenSettings }) {
     try { return localStorage.getItem(DISMISS_KEY) === '1' } catch { return false }
   })
 
-  // Refetch settings the first time we render so the offline-DB hint
-  // doesn't show during the initial paint when settings are still null.
   const fetchSettings = useSettingsStore(s => s.fetchSettings)
   useEffect(() => { fetchSettings?.() }, [fetchSettings])
 
@@ -41,128 +36,249 @@ export default function OnboardingBanner({ onOpenSettings }) {
     setDismissed(true)
   }
 
-  return (
-    <div
-      className="rounded-lg border p-4 mb-4"
+  // Step item — numbered circle, headline, body. Hairline separator above.
+  const StepItem = ({ stepLabel, done, title, children, isFirst = false }) => (
+    <li
       style={{
-        borderColor: 'var(--color-accent, #3b82f6)',
-        backgroundColor: 'rgba(59,130,246,0.06)',
+        display: 'flex',
+        gap: 'var(--space-base)',
+        paddingTop: isFirst ? 0 : 'var(--space-base)',
+        borderTop: isFirst ? 'none' : '1px solid var(--color-hairline-soft)',
+        marginTop: isFirst ? 0 : 'var(--space-base)',
       }}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex-1 min-w-0">
-          <div className="font-semibold mb-1" style={{ color: 'var(--color-text-primary)' }}>
-            Welcome to RefChecker
+      <span
+        style={{
+          flexShrink: 0,
+          width: 28,
+          height: 28,
+          borderRadius: 'var(--radius-pill)',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontFamily: 'var(--font-mono)',
+          fontSize: 'var(--type-caption)',
+          fontWeight: 600,
+          backgroundColor: done ? 'var(--color-status-verified-bg)' : 'var(--color-surface-strong)',
+          color: done ? 'var(--color-status-verified)' : 'var(--color-ink)',
+        }}
+      >
+        {done ? '✓' : stepLabel}
+      </span>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div
+          style={{
+            color: 'var(--color-ink)',
+            fontSize: 'var(--type-body-sm)',
+            fontWeight: 500,
+            marginBottom: 'var(--space-xxs)',
+          }}
+        >
+          {title}
+          {done && (
+            <span
+              className="status-badge status-badge--verified"
+              style={{ marginLeft: 'var(--space-xs)' }}
+            >
+              Configured
+            </span>
+          )}
+        </div>
+        <div
+          style={{
+            color: 'var(--color-body)',
+            fontSize: 'var(--type-body-sm)',
+            lineHeight: 1.55,
+          }}
+        >
+          {children}
+        </div>
+      </div>
+    </li>
+  )
+
+  return (
+    <section
+      style={{
+        backgroundColor: 'var(--color-surface-card)',
+        border: '1px solid var(--color-hairline)',
+        borderRadius: 'var(--radius-lg)',
+        padding: 'var(--space-xl)',
+        marginBottom: 'var(--space-base)',
+      }}
+    >
+      <div className="flex items-start justify-between" style={{ gap: 'var(--space-base)', marginBottom: 'var(--space-lg)' }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div
+            className="editorial-caption-upper"
+            style={{
+              color: 'var(--color-primary)',
+              marginBottom: 'var(--space-xs)',
+            }}
+          >
+            Refchecker · Setup
           </div>
-          <p className="text-sm mb-3" style={{ color: 'var(--color-text-secondary)' }}>
+          <h2
+            className="editorial-display-sm"
+            style={{
+              color: 'var(--color-ink)',
+              margin: 0,
+              marginBottom: 'var(--space-xs)',
+            }}
+          >
+            Welcome to RefChecker
+          </h2>
+          <p
+            style={{
+              color: 'var(--color-body)',
+              fontSize: 'var(--type-body-sm)',
+              margin: 0,
+              maxWidth: '60ch',
+            }}
+          >
             {multiuser
               ? 'Adding an LLM API key will make bibliography parsing and hallucination checks more accurate. You can paste an ArXiv ID right now and it will still work using public APIs.'
-              : 'Two quick things will make it noticeably faster and more accurate. Both are optional — you can paste an ArXiv ID right now and it will work out of the box using public APIs.'}
+              : 'Two quick things will make verification faster and more accurate. Both are optional — you can paste an ArXiv ID right now and it will work using public APIs.'}
           </p>
-
-          <ol className="space-y-3 text-sm" style={{ color: 'var(--color-text-primary)' }}>
-            <li className="flex items-start gap-2">
-              <span
-                className="inline-flex items-center justify-center rounded-full text-xs font-semibold"
-                style={{
-                  width: 22, height: 22, flexShrink: 0,
-                  backgroundColor: hasLlm ? 'var(--color-success, #22c55e)' : 'var(--color-accent, #3b82f6)',
-                  color: 'white',
-                }}
-              >
-                {hasLlm ? '✓' : '1'}
-              </span>
-              <div className="flex-1 min-w-0">
-                <div className="font-medium">
-                  Add an LLM API key {hasLlm && <span style={{ color: 'var(--color-success, #22c55e)' }}>— configured</span>}
-                </div>
-                <div style={{ color: 'var(--color-text-secondary)' }}>
-                  Needed for accurate bibliography parsing and for the hallucination check.
-                  {multiuser
-                    ? ' OpenAI, Anthropic, Google, or Azure are supported.'
-                    : ' OpenAI, Anthropic, Google, Azure, or a local vLLM server are supported.'}
-                  Open <button type="button" onClick={() => onOpenSettings?.('LLM')} className="underline" style={{ color: 'var(--color-accent, #3b82f6)' }}>Settings → LLM</button>{' '}
-                  to paste your key — click <b>Test connection</b> first, then Save.
-                </div>
-              </div>
-            </li>
-
-            {!multiuser && (
-              <li className="flex items-start gap-2">
-                <span
-                  className="inline-flex items-center justify-center rounded-full text-xs font-semibold"
-                  style={{
-                    width: 22, height: 22, flexShrink: 0,
-                    backgroundColor: dbPathSet ? 'var(--color-success, #22c55e)' : 'var(--color-accent, #3b82f6)',
-                    color: 'white',
-                  }}
-                >
-                  {dbPathSet ? '✓' : '2'}
-                </span>
-                <div className="flex-1 min-w-0">
-                  <div className="font-medium">
-                    (Optional) Download the offline database pack {dbPathSet && <span style={{ color: 'var(--color-success, #22c55e)' }}>— directory configured</span>}
-                  </div>
-                  <div style={{ color: 'var(--color-text-secondary)' }}>
-                    Speeds up verification 5–10× and lets you check papers without an internet round-trip.
-                    Open <button type="button" onClick={() => onOpenSettings?.('General')} className="underline" style={{ color: 'var(--color-accent, #3b82f6)' }}>Settings → General</button>,
-                    click <b>Use default</b> next to <i>Local Database Directory</i>, then{' '}
-                    <b>Build local databases</b> below it (Semantic Scholar, DBLP, OpenAlex).
-                  </div>
-                </div>
-              </li>
-            )}
-
-            <li className="flex items-start gap-2">
-              <span
-                className="inline-flex items-center justify-center rounded-full text-xs font-semibold"
-                style={{
-                  width: 22, height: 22, flexShrink: 0,
-                  backgroundColor: 'var(--color-text-muted, #94a3b8)',
-                  color: 'white',
-                }}
-              >
-                i
-              </span>
-              <div className="flex-1 min-w-0">
-                <div className="font-medium">Bonus: Semantic Scholar API key</div>
-                <div style={{ color: 'var(--color-text-secondary)' }}>
-                  Cuts verification time from 5–10s to 1–2s per reference.
-                  Free key at{' '}
-                  <button
-                    type="button"
-                    onClick={() => openExternal('https://www.semanticscholar.org/product/api')}
-                    className="underline"
-                    style={{ color: 'var(--color-accent, #3b82f6)' }}
-                  >
-                    semanticscholar.org/product/api
-                  </button>
-                  {' '}— paste it into <button type="button" onClick={() => onOpenSettings?.('API Keys')} className="underline" style={{ color: 'var(--color-accent, #3b82f6)' }}>Settings → API Keys</button>.
-                </div>
-              </div>
-            </li>
-          </ol>
         </div>
 
         <button
           type="button"
           onClick={dismiss}
-          className="text-xs px-2 py-1 rounded border"
+          className="editorial-caption-upper"
           style={{
-            backgroundColor: 'var(--color-bg-primary)',
-            borderColor: 'var(--color-border)',
-            color: 'var(--color-text-secondary)',
+            color: 'var(--color-muted)',
+            background: 'transparent',
+            border: '1px solid var(--color-hairline)',
+            borderRadius: 'var(--radius-pill)',
+            padding: '6px 12px',
+            cursor: 'pointer',
+            flexShrink: 0,
           }}
           title="Hide this banner (re-show by clearing site data)"
         >
           Dismiss
         </button>
       </div>
+
+      <ol style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+        <StepItem
+          stepLabel="1"
+          done={hasLlm}
+          title="Add an LLM API key"
+          isFirst
+        >
+          Needed for accurate bibliography parsing and the hallucination check.
+          {multiuser
+            ? ' OpenAI, Anthropic, Google, or Azure are supported. '
+            : ' OpenAI, Anthropic, Google, Azure, or a local vLLM server are supported. '}
+          Open{' '}
+          <button
+            type="button"
+            onClick={() => onOpenSettings?.('LLM')}
+            style={{
+              color: 'var(--color-primary)',
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              cursor: 'pointer',
+              textDecoration: 'underline',
+              textUnderlineOffset: '3px',
+              font: 'inherit',
+            }}
+          >
+            Settings → LLM
+          </button>{' '}
+          to paste your key — click <strong style={{ color: 'var(--color-ink)' }}>Test connection</strong> first, then Save.
+        </StepItem>
+
+        {!multiuser && (
+          <StepItem
+            stepLabel="2"
+            done={dbPathSet}
+            title="Download the offline database pack (optional)"
+          >
+            Speeds up verification 5–10× and lets you check papers without an internet round-trip.
+            Open{' '}
+            <button
+              type="button"
+              onClick={() => onOpenSettings?.('General')}
+              style={{
+                color: 'var(--color-primary)',
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                cursor: 'pointer',
+                textDecoration: 'underline',
+                textUnderlineOffset: '3px',
+                font: 'inherit',
+              }}
+            >
+              Settings → General
+            </button>
+            , click <strong style={{ color: 'var(--color-ink)' }}>Use default</strong> next to <em>Local Database Directory</em>, then{' '}
+            <strong style={{ color: 'var(--color-ink)' }}>Build local databases</strong>.
+          </StepItem>
+        )}
+
+        <StepItem
+          stepLabel="ⓘ"
+          done={false}
+          title="Bonus: Semantic Scholar API key"
+        >
+          Cuts verification time from 5–10s to 1–2s per reference. Free key at{' '}
+          <button
+            type="button"
+            onClick={() => openExternal('https://www.semanticscholar.org/product/api')}
+            style={{
+              color: 'var(--color-primary)',
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              cursor: 'pointer',
+              textDecoration: 'underline',
+              textUnderlineOffset: '3px',
+              font: 'inherit',
+            }}
+          >
+            semanticscholar.org/product/api
+          </button>
+          {' '}— paste it into{' '}
+          <button
+            type="button"
+            onClick={() => onOpenSettings?.('API Keys')}
+            style={{
+              color: 'var(--color-primary)',
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              cursor: 'pointer',
+              textDecoration: 'underline',
+              textUnderlineOffset: '3px',
+              font: 'inherit',
+            }}
+          >
+            Settings → API Keys
+          </button>
+          .
+        </StepItem>
+      </ol>
+
       {isTauri() && (
-        <div className="mt-3 text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-          Tip: keys live in the encrypted local DB, never on a server. Updates are checked on every launch (Settings → App updates).
-        </div>
+        <p
+          className="mono"
+          style={{
+            color: 'var(--color-muted)',
+            fontSize: 'var(--type-caption)',
+            marginTop: 'var(--space-base)',
+            marginBottom: 0,
+            paddingTop: 'var(--space-sm)',
+            borderTop: '1px solid var(--color-hairline-soft)',
+          }}
+        >
+          Keys live in the encrypted local DB, never on a server. Updates are checked on every launch.
+        </p>
       )}
-    </div>
+    </section>
   )
 }

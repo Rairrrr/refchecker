@@ -319,13 +319,17 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
       title={editConfig ? 'Edit LLM Configuration' : 'Add LLM Configuration'}
       size="md"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-base)' }}>
         {/* Provider */}
         <div>
-          <label 
+          <label
             htmlFor="provider"
-            className="block text-sm font-medium mb-1"
-            style={{ color: 'var(--color-text-primary)' }}
+            className="editorial-caption-upper"
+            style={{
+              display: 'block',
+              color: 'var(--color-muted)',
+              marginBottom: 'var(--space-xxs)',
+            }}
           >
             Provider
           </label>
@@ -334,11 +338,14 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
             name="provider"
             value={formData.provider}
             onChange={handleProviderChange}
-            className="w-full px-3 py-2 rounded-lg border focus:outline-none focus:ring-2"
+            className="w-full focus:outline-none"
             style={{
-              backgroundColor: 'var(--color-bg-secondary)',
-              borderColor: 'var(--color-border)',
-              color: 'var(--color-text-primary)',
+              padding: '8px 12px',
+              backgroundColor: 'var(--color-surface-card)',
+              border: '1px solid var(--color-hairline-strong)',
+              borderRadius: 'var(--radius-md)',
+              color: 'var(--color-ink)',
+              fontSize: 'var(--type-body-sm)',
             }}
           >
             {availableProviders.map(p => (
@@ -346,8 +353,11 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
             ))}
           </select>
           <p
-            className="mt-1 text-xs"
-            style={{ color: 'var(--color-text-muted)' }}
+            style={{
+              marginTop: 'var(--space-xxs)',
+              fontSize: 'var(--type-caption)',
+              color: 'var(--color-muted)',
+            }}
           >
             {selectedProvider?.hallucinationCapable
               ? 'Can be used for extraction and hallucination checks.'
@@ -355,19 +365,20 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
           </p>
         </div>
 
-        {/* Model — combobox: live dropdown of available models + free text */}
+        {/* Model — combobox */}
         <div>
           <label
             htmlFor="model"
-            className="block text-sm font-medium mb-1"
-            style={{ color: 'var(--color-text-primary)' }}
+            className="editorial-caption-upper"
+            style={{
+              display: 'block',
+              color: 'var(--color-muted)',
+              marginBottom: 'var(--space-xxs)',
+            }}
           >
-            Model
-            <span className="ml-1 font-normal" style={{ color: 'var(--color-text-muted)' }}>
-              (optional)
-            </span>
+            Model <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>(optional)</span>
           </label>
-          <div className="flex gap-2">
+          <div className="flex" style={{ gap: 'var(--space-xs)' }}>
             <input
               type="text"
               id="model"
@@ -377,33 +388,38 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
               value={formData.model}
               onChange={handleChange}
               placeholder={selectedProvider?.defaultModel || 'Default model'}
-              className="flex-1 px-3 py-2 rounded-lg border focus:outline-none focus:ring-2"
+              className="flex-1 mono focus:outline-none"
               style={{
-                backgroundColor: 'var(--color-bg-secondary)',
-                borderColor: 'var(--color-border)',
-                color: 'var(--color-text-primary)',
+                padding: '8px 12px',
+                backgroundColor: 'var(--color-surface-card)',
+                border: '1px solid var(--color-hairline-strong)',
+                borderRadius: 'var(--radius-md)',
+                color: 'var(--color-ink)',
+                fontSize: 'var(--type-body-sm)',
               }}
             />
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="md"
               onClick={handleFetchModels}
               disabled={modelFetching}
-              className="px-3 py-2 rounded-lg text-sm font-medium border"
-              style={{
-                backgroundColor: 'var(--color-bg-primary)',
-                borderColor: 'var(--color-border)',
-                color: 'var(--color-text-primary)',
-                opacity: modelFetching ? 0.6 : 1,
-              }}
+              loading={modelFetching}
               title="Query the provider's /models endpoint with the current API key. Falls back to a curated list when the live lookup isn't supported."
             >
               {modelFetching ? 'Loading…' : 'Fetch'}
-            </button>
+            </Button>
           </div>
           <datalist id="llm-model-options">
             {modelOptions.map(m => <option key={m} value={m} />)}
           </datalist>
-          <p className="mt-1 text-xs" style={{ color: 'var(--color-text-muted)' }}>
+          <p
+            style={{
+              marginTop: 'var(--space-xxs)',
+              fontSize: 'var(--type-caption)',
+              color: 'var(--color-muted)',
+            }}
+          >
             {modelSource === 'live'
               ? `Live list from provider (${modelOptions.length} models). You can also type any model id.`
               : modelSource === 'fallback'
@@ -411,7 +427,13 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
                 : `Default: ${selectedProvider?.defaultModel}. Type any model id, or click Fetch to query the provider with your API key.`}
           </p>
           {modelError && (
-            <p className="mt-1 text-xs" style={{ color: 'var(--color-error, #ef4444)' }}>
+            <p
+              style={{
+                marginTop: 'var(--space-xxs)',
+                fontSize: 'var(--type-caption)',
+                color: 'var(--color-status-error)',
+              }}
+            >
               Lookup error: {modelError}
             </p>
           )}
@@ -420,17 +442,18 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
         {/* API Key */}
         {selectedProvider?.requiresKey && (
           <div>
-            <label 
+            <label
               htmlFor="api_key"
-              className="block text-sm font-medium mb-1"
-              style={{ color: 'var(--color-text-primary)' }}
+              className="editorial-caption-upper"
+              style={{
+                display: 'block',
+                color: 'var(--color-muted)',
+                marginBottom: 'var(--space-xxs)',
+              }}
             >
               API Key
               {editConfig && (
-                <span 
-                  className="ml-1 font-normal"
-                  style={{ color: 'var(--color-text-muted)' }}
-                >
+                <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400, marginLeft: 6 }}>
                   (leave blank to keep existing)
                 </span>
               )}
@@ -442,16 +465,22 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
               value={formData.api_key}
               onChange={handleChange}
               placeholder={editConfig ? '••••••••' : hasReusableProviderKey ? 'Reuse existing provider key' : 'Enter API key'}
-              className="w-full px-3 py-2 rounded-lg border focus:outline-none focus:ring-2"
+              className="w-full mono focus:outline-none"
               style={{
-                backgroundColor: 'var(--color-bg-secondary)',
-                borderColor: 'var(--color-border)',
-                color: 'var(--color-text-primary)',
+                padding: '8px 12px',
+                backgroundColor: 'var(--color-surface-card)',
+                border: '1px solid var(--color-hairline-strong)',
+                borderRadius: 'var(--radius-md)',
+                color: 'var(--color-ink)',
+                fontSize: 'var(--type-body-sm)',
               }}
             />
-            <p 
-              className="mt-1 text-xs"
-              style={{ color: 'var(--color-text-muted)' }}
+            <p
+              style={{
+                marginTop: 'var(--space-xxs)',
+                fontSize: 'var(--type-caption)',
+                color: 'var(--color-muted)',
+              }}
             >
               {multiuser
                 ? 'Retrieved from this encrypted browser cache for the local web interface and not stored in the local database or on the server.'
@@ -465,10 +494,14 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
         {/* Endpoint */}
         {selectedProvider?.requiresEndpoint && (
           <div>
-            <label 
+            <label
               htmlFor="endpoint"
-              className="block text-sm font-medium mb-1"
-              style={{ color: 'var(--color-text-primary)' }}
+              className="editorial-caption-upper"
+              style={{
+                display: 'block',
+                color: 'var(--color-muted)',
+                marginBottom: 'var(--space-xxs)',
+              }}
             >
               Endpoint URL
             </label>
@@ -479,11 +512,14 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
               value={formData.endpoint}
               onChange={handleChange}
               placeholder={formData.provider === 'vllm' ? 'http://localhost:8000' : 'https://your-resource.openai.azure.com'}
-              className="w-full px-3 py-2 rounded-lg border focus:outline-none focus:ring-2"
+              className="w-full mono focus:outline-none"
               style={{
-                backgroundColor: 'var(--color-bg-secondary)',
-                borderColor: 'var(--color-border)',
-                color: 'var(--color-text-primary)',
+                padding: '8px 12px',
+                backgroundColor: 'var(--color-surface-card)',
+                border: '1px solid var(--color-hairline-strong)',
+                borderRadius: 'var(--radius-md)',
+                color: 'var(--color-ink)',
+                fontSize: 'var(--type-body-sm)',
               }}
             />
           </div>
@@ -491,11 +527,13 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
 
         {/* Error message */}
         {error && (
-          <div 
-            className="p-3 rounded-lg text-sm break-words overflow-hidden"
+          <div
             style={{
-              backgroundColor: 'var(--color-error-bg)',
-              color: 'var(--color-error)',
+              padding: 'var(--space-sm)',
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: 'var(--color-status-error-bg)',
+              color: 'var(--color-status-error)',
+              fontSize: 'var(--type-body-sm)',
               maxHeight: '120px',
               overflowY: 'auto',
               wordBreak: 'break-word',
@@ -508,11 +546,17 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
         {/* Test result */}
         {testResult && (
           <div
-            className="p-3 rounded-lg border text-sm"
             style={{
-              backgroundColor: testResult.ok ? 'rgba(34,197,94,0.08)' : 'rgba(239,68,68,0.08)',
-              borderColor: testResult.ok ? 'var(--color-success, #22c55e)' : 'var(--color-error, #ef4444)',
-              color: testResult.ok ? 'var(--color-success, #22c55e)' : 'var(--color-error, #ef4444)',
+              padding: 'var(--space-sm)',
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: testResult.ok
+                ? 'var(--color-status-verified-bg)'
+                : 'var(--color-status-error-bg)',
+              border: `1px solid ${testResult.ok ? 'var(--color-status-verified)' : 'var(--color-status-error)'}`,
+              color: testResult.ok
+                ? 'var(--color-status-verified)'
+                : 'var(--color-status-error)',
+              fontSize: 'var(--type-body-sm)',
               wordBreak: 'break-word',
             }}
           >
@@ -521,7 +565,10 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
         )}
 
         {/* Actions */}
-        <div className="flex justify-between gap-3 pt-2 items-center flex-wrap">
+        <div
+          className="flex justify-between items-center flex-wrap"
+          style={{ gap: 'var(--space-sm)', paddingTop: 'var(--space-xs)' }}
+        >
           <Button
             type="button"
             variant="secondary"
@@ -532,7 +579,7 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
           >
             {testing ? 'Testing…' : 'Test connection'}
           </Button>
-          <div className="flex gap-3 ml-auto">
+          <div className="flex ml-auto" style={{ gap: 'var(--space-sm)' }}>
             <Button
               type="button"
               variant="secondary"
@@ -545,7 +592,7 @@ export default function LLMConfigModal({ isOpen, onClose, editConfig = null, pre
               type="submit"
               loading={isSubmitting || isValidating}
             >
-              {isValidating ? 'Validating...' : (editConfig ? 'Save Changes' : 'Add Configuration')}
+              {isValidating ? 'Validating…' : (editConfig ? 'Save Changes' : 'Add Configuration')}
             </Button>
           </div>
         </div>

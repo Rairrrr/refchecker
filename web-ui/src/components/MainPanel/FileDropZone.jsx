@@ -2,7 +2,8 @@ import { useRef } from 'react'
 import { formatFileSize } from '../../utils/formatters'
 
 /**
- * File drop zone component for drag-and-drop file uploads
+ * File drop zone — editorial dashed cream surface with single orange voltage
+ * on dragover. White interior when a file is selected.
  */
 export default function FileDropZone({
   file,
@@ -24,6 +25,22 @@ export default function FileDropZone({
     }
   }
 
+  // Border + fill resolve from state. Orange wins on drag, error red on reject,
+  // hairline-strong otherwise. Interior stays cream so the dashed line reads.
+  const borderColor = error
+    ? 'var(--color-status-error)'
+    : isDragging
+      ? 'var(--color-primary)'
+      : 'var(--color-hairline-strong)'
+
+  const backgroundColor = error
+    ? 'var(--color-status-error-bg)'
+    : isDragging
+      ? 'rgba(245, 78, 0, 0.06)'
+      : file
+        ? 'var(--color-surface-card)'
+        : 'var(--color-canvas-soft)'
+
   return (
     <div>
       <div
@@ -32,19 +49,12 @@ export default function FileDropZone({
         onDragLeave={onDragLeave}
         onDragOver={onDragOver}
         onDrop={onDrop}
-        className={`
-          relative rounded-lg border-2 border-dashed p-8 text-center transition-all cursor-pointer
-          ${isDragging ? 'active' : ''}
-        `}
+        className="relative text-center transition-colors"
         style={{
-          borderColor: isDragging 
-            ? 'var(--color-accent)' 
-            : error 
-              ? 'var(--color-error)' 
-              : 'var(--color-border)',
-          backgroundColor: isDragging 
-            ? 'var(--color-info-bg)' 
-            : 'var(--color-bg-primary)',
+          borderRadius: 'var(--radius-lg)',
+          border: `1.5px dashed ${borderColor}`,
+          backgroundColor,
+          padding: 'var(--space-xxl) var(--space-xl)',
           opacity: disabled ? 0.6 : 1,
           cursor: disabled ? 'not-allowed' : 'pointer',
         }}
@@ -59,27 +69,38 @@ export default function FileDropZone({
         />
 
         {file ? (
-          <div className="space-y-2">
-            <div className="flex items-center justify-center gap-2">
-              <svg 
-                className="w-8 h-8" 
-                fill="none" 
-                viewBox="0 0 24 24" 
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-xs)' }}>
+            <div className="flex items-center justify-center" style={{ gap: 'var(--space-xs)' }}>
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
                 stroke="currentColor"
-                style={{ color: 'var(--color-success)' }}
+                strokeWidth="1.5"
+                style={{ color: 'var(--color-status-verified)' }}
               >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
-              <span 
-                className="font-medium"
-                style={{ color: 'var(--color-text-primary)' }}
+              <span
+                className="mono"
+                style={{
+                  color: 'var(--color-ink)',
+                  fontSize: 'var(--type-body-sm)',
+                  fontWeight: 500,
+                  wordBreak: 'break-all',
+                }}
               >
                 {file.name}
               </span>
             </div>
-            <p 
-              className="text-sm"
-              style={{ color: 'var(--color-text-muted)' }}
+            <p
+              className="mono"
+              style={{
+                color: 'var(--color-muted)',
+                fontSize: 'var(--type-caption)',
+                margin: 0,
+              }}
             >
               {formatFileSize(file.size)}
             </p>
@@ -89,38 +110,53 @@ export default function FileDropZone({
                   e.stopPropagation()
                   onClear()
                 }}
-                className="text-sm underline transition-colors"
-                style={{ color: 'var(--color-accent)' }}
+                className="editorial-caption-upper"
+                style={{
+                  color: 'var(--color-primary)',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  marginTop: 'var(--space-xxs)',
+                  padding: 0,
+                }}
               >
-                Choose different file
+                Choose another file
               </button>
             )}
           </div>
         ) : (
-          <div className="space-y-2">
-            <svg 
-              className="w-12 h-12 mx-auto" 
-              fill="none" 
-              viewBox="0 0 24 24" 
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-sm)' }}>
+            <svg
+              width="32"
+              height="32"
+              viewBox="0 0 24 24"
+              fill="none"
               stroke="currentColor"
-              style={{ color: 'var(--color-text-muted)' }}
+              strokeWidth="1.25"
+              className="mx-auto"
+              style={{ color: isDragging ? 'var(--color-primary)' : 'var(--color-muted)' }}
             >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
             </svg>
-            <p style={{ color: 'var(--color-text-primary)' }}>
-              <span 
-                className="font-medium"
-                style={{ color: 'var(--color-accent)' }}
-              >
-                Click to upload
-              </span>
-              {' '}or drag and drop
-            </p>
-            <p 
-              className="text-sm"
-              style={{ color: 'var(--color-text-muted)' }}
+            <p
+              style={{
+                color: 'var(--color-ink)',
+                fontSize: 'var(--type-body)',
+                fontWeight: 500,
+                margin: 0,
+              }}
             >
-              PDF, TXT, TEX, LaTeX, or BibTeX (max 200MB)
+              {isDragging ? 'Drop to upload' : 'Drop a bibliography file'}
+            </p>
+            <p
+              className="mono"
+              style={{
+                color: 'var(--color-muted)',
+                fontSize: 'var(--type-caption)',
+                margin: 0,
+              }}
+            >
+              .pdf · .bib · .tex · .txt · or click to browse
             </p>
           </div>
         )}
@@ -128,9 +164,12 @@ export default function FileDropZone({
 
       {/* Error message */}
       {error && (
-        <p 
-          className="mt-2 text-sm"
-          style={{ color: 'var(--color-error)' }}
+        <p
+          style={{
+            color: 'var(--color-status-error)',
+            fontSize: 'var(--type-caption)',
+            marginTop: 'var(--space-xs)',
+          }}
         >
           {error}
         </p>

@@ -1,8 +1,10 @@
 import { useCallback, useRef, useState } from 'react'
 import { fetchOpenReviewList } from '../../utils/api'
+import Button from '../common/Button'
 
 /**
- * Bulk input component for multiple URLs or file uploads
+ * Bulk input — URLs or files. Editorial pill toggle on top, mono textarea
+ * for URL list, dashed cream drop zone for files.
  */
 export default function BulkInputZone({
   bulkMode,
@@ -17,26 +19,28 @@ export default function BulkInputZone({
 
   const handleFileChange = useCallback((e) => {
     const files = Array.from(e.target.files || [])
-    // Filter to only supported file types
     const validFiles = files.filter(f => {
       const ext = f.name.toLowerCase()
-      return ext.endsWith('.pdf') || ext.endsWith('.txt') || 
-             ext.endsWith('.tex') || ext.endsWith('.bib') || 
+      return ext.endsWith('.pdf') || ext.endsWith('.txt') ||
+             ext.endsWith('.tex') || ext.endsWith('.bib') ||
              ext.endsWith('.bbl') || ext.endsWith('.zip')
     })
-    setBulkFiles(prev => [...prev, ...validFiles].slice(0, 50)) // Max 50 files
+    setBulkFiles(prev => [...prev, ...validFiles].slice(0, 50))
   }, [setBulkFiles])
+
+  const [isDragging, setIsDragging] = useState(false)
 
   const handleDrop = useCallback((e) => {
     e.preventDefault()
     e.stopPropagation()
+    setIsDragging(false)
     if (disabled) return
-    
+
     const files = Array.from(e.dataTransfer?.files || [])
     const validFiles = files.filter(f => {
       const ext = f.name.toLowerCase()
-      return ext.endsWith('.pdf') || ext.endsWith('.txt') || 
-             ext.endsWith('.tex') || ext.endsWith('.bib') || 
+      return ext.endsWith('.pdf') || ext.endsWith('.txt') ||
+             ext.endsWith('.tex') || ext.endsWith('.bib') ||
              ext.endsWith('.bbl') || ext.endsWith('.zip')
     })
     setBulkFiles(prev => [...prev, ...validFiles].slice(0, 50))
@@ -45,6 +49,13 @@ export default function BulkInputZone({
   const handleDragOver = useCallback((e) => {
     e.preventDefault()
     e.stopPropagation()
+    if (!disabled) setIsDragging(true)
+  }, [disabled])
+
+  const handleDragLeave = useCallback((e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(false)
   }, [])
 
   const removeFile = useCallback((index) => {
@@ -72,7 +83,7 @@ export default function BulkInputZone({
       const res = await fetchOpenReviewList(venue, orStatus)
       const data = res.data
       const all = data.papers || []
-      const limited = all.slice(0, 50) // existing batch endpoint cap
+      const limited = all.slice(0, 50)
       setBulkUrls(limited.join('\n'))
       setOrResult({
         count: all.length,
@@ -86,162 +97,168 @@ export default function BulkInputZone({
     }
   }, [orVenue, orStatus, setBulkUrls])
 
+  // Pill toggle button factory — selected = ink-on-cream pill, idle = ghost.
+  const renderModeToggle = (mode, label) => {
+    const selected = bulkMode === mode
+    return (
+      <button
+        key={mode}
+        onClick={() => setBulkMode(mode)}
+        disabled={disabled}
+        className="editorial-caption-upper"
+        style={{
+          padding: '6px 14px',
+          borderRadius: 'var(--radius-pill)',
+          backgroundColor: selected ? 'var(--color-ink)' : 'var(--color-surface-card)',
+          color: selected ? 'var(--color-canvas)' : 'var(--color-body)',
+          border: `1px solid ${selected ? 'var(--color-ink)' : 'var(--color-hairline)'}`,
+          cursor: disabled ? 'not-allowed' : 'pointer',
+          transition: 'background-color 0.15s ease, color 0.15s ease',
+        }}
+      >
+        {label}
+      </button>
+    )
+  }
+
   return (
-    <div className="space-y-4">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-base)' }}>
       {/* Sub-mode toggle */}
-      <div className="flex gap-2">
-        <button
-          onClick={() => setBulkMode('urls')}
-          disabled={disabled}
-          className="px-3 py-1.5 text-xs font-medium rounded-md transition-colors"
-          style={{
-            backgroundColor: bulkMode === 'urls' 
-              ? 'var(--color-accent-muted)' 
-              : 'var(--color-bg-tertiary)',
-            color: bulkMode === 'urls' 
-              ? 'var(--color-accent)' 
-              : 'var(--color-text-secondary)',
-            border: bulkMode === 'urls' 
-              ? '1px solid var(--color-accent)' 
-              : '1px solid transparent',
-          }}
-          onMouseEnter={(e) => {
-            if (!disabled && bulkMode !== 'urls') {
-              e.currentTarget.style.backgroundColor = 'var(--color-bg-hover)'
-              e.currentTarget.style.color = 'var(--color-text-primary)'
-            }
-          }}
-          onMouseLeave={(e) => {
-            if (bulkMode !== 'urls') {
-              e.currentTarget.style.backgroundColor = 'var(--color-bg-tertiary)'
-              e.currentTarget.style.color = 'var(--color-text-secondary)'
-            }
-          }}
-        >
-          List of URLs
-        </button>
-        <button
-          onClick={() => setBulkMode('files')}
-          disabled={disabled}
-          className="px-3 py-1.5 text-xs font-medium rounded-md transition-colors"
-          style={{
-            backgroundColor: bulkMode === 'files' 
-              ? 'var(--color-accent-muted)' 
-              : 'var(--color-bg-tertiary)',
-            color: bulkMode === 'files' 
-              ? 'var(--color-accent)' 
-              : 'var(--color-text-secondary)',
-            border: bulkMode === 'files' 
-              ? '1px solid var(--color-accent)' 
-              : '1px solid transparent',
-          }}
-          onMouseEnter={(e) => {
-            if (!disabled && bulkMode !== 'files') {
-              e.currentTarget.style.backgroundColor = 'var(--color-bg-hover)'
-              e.currentTarget.style.color = 'var(--color-text-primary)'
-            }
-          }}
-          onMouseLeave={(e) => {
-            if (bulkMode !== 'files') {
-              e.currentTarget.style.backgroundColor = 'var(--color-bg-tertiary)'
-              e.currentTarget.style.color = 'var(--color-text-secondary)'
-            }
-          }}
-        >
-          Multiple Files / ZIP
-        </button>
+      <div className="flex" style={{ gap: 'var(--space-xs)' }}>
+        {renderModeToggle('urls', 'URLs')}
+        {renderModeToggle('files', 'Files / ZIP')}
       </div>
 
       {/* URLs input */}
       {bulkMode === 'urls' && (
-        <div>
-          {/* OpenReview venue scanner — replaces the textarea with the
-              fetched list (capped at 50, the batch limit). */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-base)' }}>
+          {/* OpenReview venue scanner */}
           <div
-            className="mb-3 p-3 rounded-lg border"
-            style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-secondary)' }}
+            style={{
+              padding: 'var(--space-base)',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--color-hairline)',
+              backgroundColor: 'var(--color-canvas-soft)',
+            }}
           >
-            <div className="text-xs font-medium mb-2" style={{ color: 'var(--color-text-primary)' }}>
+            <div
+              className="editorial-caption-upper"
+              style={{
+                color: 'var(--color-muted)',
+                marginBottom: 'var(--space-xs)',
+              }}
+            >
               Scan an OpenReview venue
             </div>
-            <div className="flex gap-2 items-center flex-wrap">
+            <div className="flex flex-wrap items-center" style={{ gap: 'var(--space-xs)' }}>
               <input
                 type="text"
                 value={orVenue}
                 onChange={(e) => setOrVenue(e.target.value)}
-                placeholder="iclr2024, icml2025, aistats2025, uai2025, corl2025"
+                placeholder="iclr2024, icml2025, aistats2025…"
                 disabled={disabled || orFetching}
-                className="flex-1 px-3 py-1.5 rounded border text-xs font-mono"
+                className="mono"
                 style={{
-                  backgroundColor: 'var(--color-bg-primary)',
-                  borderColor: 'var(--color-border)',
-                  color: 'var(--color-text-primary)',
+                  flex: 1,
                   minWidth: '180px',
+                  padding: '8px 12px',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--color-hairline)',
+                  backgroundColor: 'var(--color-surface-card)',
+                  color: 'var(--color-ink)',
+                  fontSize: 'var(--type-caption)',
+                  outline: 'none',
                 }}
               />
               <select
                 value={orStatus}
                 onChange={(e) => setOrStatus(e.target.value)}
                 disabled={disabled || orFetching}
-                className="px-2 py-1.5 rounded border text-xs"
                 style={{
-                  backgroundColor: 'var(--color-bg-primary)',
-                  borderColor: 'var(--color-border)',
-                  color: 'var(--color-text-primary)',
+                  padding: '8px 10px',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--color-hairline)',
+                  backgroundColor: 'var(--color-surface-card)',
+                  color: 'var(--color-ink)',
+                  fontSize: 'var(--type-caption)',
+                  cursor: 'pointer',
                 }}
               >
                 <option value="accepted">accepted</option>
                 <option value="submitted">submitted</option>
               </select>
-              <button
+              <Button
                 onClick={handleOpenReviewFetch}
                 disabled={disabled || orFetching}
-                className="px-3 py-1.5 rounded text-xs font-medium"
-                style={{
-                  backgroundColor: 'var(--color-accent, #3b82f6)',
-                  color: 'white',
-                  opacity: orFetching ? 0.6 : 1,
-                }}
+                variant="secondary"
+                size="sm"
               >
                 {orFetching ? 'Fetching…' : 'Fetch papers'}
-              </button>
+              </Button>
             </div>
             {orError && (
-              <div className="text-xs mt-2" style={{ color: 'var(--color-error, #ef4444)' }}>{orError}</div>
+              <p
+                style={{
+                  color: 'var(--color-status-error)',
+                  fontSize: 'var(--type-caption)',
+                  marginTop: 'var(--space-xs)',
+                  marginBottom: 0,
+                }}
+              >
+                {orError}
+              </p>
             )}
             {orResult && (
-              <div className="text-xs mt-2" style={{ color: 'var(--color-text-secondary)' }}>
-                {orResult.display_name}: fetched {orResult.count} papers,
-                loaded {orResult.used} into the list below
+              <p
+                style={{
+                  color: 'var(--color-body)',
+                  fontSize: 'var(--type-caption)',
+                  marginTop: 'var(--space-xs)',
+                  marginBottom: 0,
+                }}
+              >
+                {orResult.display_name}: fetched{' '}
+                <span className="mono" style={{ color: 'var(--color-ink)' }}>{orResult.count}</span> papers,
+                loaded <span className="mono" style={{ color: 'var(--color-ink)' }}>{orResult.used}</span> into the list
                 {orResult.count > orResult.used && (
-                  <> (capped at 50 per batch — run multiple batches for full coverage)</>
-                )}
-                .
-              </div>
+                  <> — capped at 50 per batch</>
+                )}.
+              </p>
             )}
           </div>
 
           <textarea
             value={bulkUrls}
             onChange={(e) => setBulkUrls(e.target.value)}
-            placeholder={`Enter one URL or ArXiv ID per line:\n\n2401.12345\nhttps://arxiv.org/abs/2312.00001\n2309.12345v2\n...`}
+            placeholder={`Enter one URL or ArXiv ID per line:\n\n2401.12345\nhttps://arxiv.org/abs/2312.00001\n2309.12345v2\n…`}
             disabled={disabled}
             rows={8}
-            className="w-full px-4 py-3 rounded-lg border focus:outline-none focus:ring-2 resize-y font-mono text-sm"
+            className="mono"
             style={{
-              backgroundColor: 'var(--color-bg-primary)',
-              borderColor: 'var(--color-border)',
-              color: 'var(--color-text-primary)',
+              width: '100%',
+              padding: 'var(--space-sm) var(--space-base)',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--color-hairline)',
+              backgroundColor: 'var(--color-surface-card)',
+              color: 'var(--color-ink)',
+              fontSize: 'var(--type-body-sm)',
+              resize: 'vertical',
+              outline: 'none',
             }}
+            onFocus={(e) => { e.currentTarget.style.borderColor = 'var(--color-primary)' }}
+            onBlur={(e) => { e.currentTarget.style.borderColor = 'var(--color-hairline)' }}
           />
           {urlCount > 0 && (
-            <p 
-              className="mt-2 text-sm"
-              style={{ color: 'var(--color-text-muted)' }}
+            <p
+              style={{
+                color: 'var(--color-muted)',
+                fontSize: 'var(--type-caption)',
+                margin: 0,
+              }}
             >
-              {urlCount} paper{urlCount !== 1 ? 's' : ''} to check
+              <span className="mono" style={{ color: 'var(--color-ink)', fontWeight: 500 }}>{urlCount}</span> paper{urlCount !== 1 ? 's' : ''} to check
               {urlCount > 50 && (
-                <span style={{ color: 'var(--color-warning)' }}> (max 50, will be truncated)</span>
+                <span style={{ color: 'var(--color-status-warning)' }}> · max 50, will be truncated</span>
               )}
             </p>
           )}
@@ -250,15 +267,19 @@ export default function BulkInputZone({
 
       {/* Files input */}
       {bulkMode === 'files' && (
-        <div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-sm)' }}>
           <div
             onDrop={handleDrop}
             onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
             onClick={() => !disabled && fileInputRef.current?.click()}
-            className="border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors"
+            className="text-center transition-colors"
             style={{
-              borderColor: 'var(--color-border)',
-              backgroundColor: 'var(--color-bg-primary)',
+              border: `1.5px dashed ${isDragging ? 'var(--color-primary)' : 'var(--color-hairline-strong)'}`,
+              borderRadius: 'var(--radius-lg)',
+              backgroundColor: isDragging ? 'rgba(245, 78, 0, 0.06)' : 'var(--color-canvas-soft)',
+              padding: 'var(--space-xl)',
+              cursor: disabled ? 'not-allowed' : 'pointer',
               opacity: disabled ? 0.5 : 1,
             }}
           >
@@ -271,74 +292,119 @@ export default function BulkInputZone({
               className="hidden"
               disabled={disabled}
             />
-            <div className="text-4xl mb-2">📁</div>
-            <p style={{ color: 'var(--color-text-primary)' }}>
-              Drop files here or click to select
-            </p>
-            <p 
-              className="text-sm mt-1"
-              style={{ color: 'var(--color-text-muted)' }}
+            <svg
+              width="28"
+              height="28"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.25"
+              className="mx-auto"
+              style={{
+                color: isDragging ? 'var(--color-primary)' : 'var(--color-muted)',
+                marginBottom: 'var(--space-xs)',
+              }}
             >
-              PDF, TXT, TEX, BIB, BBL, or a ZIP archive (max 50 files)
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
+            </svg>
+            <p
+              style={{
+                color: 'var(--color-ink)',
+                fontSize: 'var(--type-body)',
+                margin: 0,
+                marginBottom: 'var(--space-xxs)',
+              }}
+            >
+              {isDragging ? 'Drop to upload' : 'Drop files or click to select'}
+            </p>
+            <p
+              className="mono"
+              style={{
+                color: 'var(--color-muted)',
+                fontSize: 'var(--type-caption)',
+                margin: 0,
+              }}
+            >
+              .pdf · .txt · .tex · .bib · .bbl · .zip · max 50
             </p>
           </div>
 
           {/* File list */}
           {bulkFiles.length > 0 && (
-            <div className="mt-3">
-              <div className="flex justify-between items-center mb-2">
-                <span 
-                  className="text-sm font-medium"
-                  style={{ color: 'var(--color-text-primary)' }}
+            <div>
+              <div
+                className="flex justify-between items-center"
+                style={{ marginBottom: 'var(--space-xs)' }}
+              >
+                <span
+                  className="editorial-caption-upper"
+                  style={{ color: 'var(--color-muted)' }}
                 >
-                  {bulkFiles.length} file{bulkFiles.length !== 1 ? 's' : ''} selected
+                  <span className="mono" style={{ color: 'var(--color-ink)' }}>{bulkFiles.length}</span> file{bulkFiles.length !== 1 ? 's' : ''} selected
                 </span>
                 <button
                   onClick={clearAllFiles}
-                  className="text-xs px-2 py-1 rounded hover:bg-opacity-80"
-                  style={{ 
-                    color: 'var(--color-error)',
-                    backgroundColor: 'var(--color-bg-tertiary)',
+                  className="editorial-caption-upper"
+                  style={{
+                    color: 'var(--color-status-error)',
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    padding: '4px 8px',
                   }}
                 >
                   Clear all
                 </button>
               </div>
-              <div 
-                className="max-h-32 overflow-y-auto rounded border"
-                style={{ 
-                  borderColor: 'var(--color-border)',
-                  backgroundColor: 'var(--color-bg-primary)',
+              <div
+                style={{
+                  maxHeight: '160px',
+                  overflowY: 'auto',
+                  borderRadius: 'var(--radius-md)',
+                  border: '1px solid var(--color-hairline)',
+                  backgroundColor: 'var(--color-surface-card)',
                 }}
               >
                 {bulkFiles.map((file, index) => (
-                  <div 
+                  <div
                     key={`${file.name}-${index}`}
-                    className="flex justify-between items-center px-3 py-1.5 mr-1 text-sm border-b last:border-b-0"
-                    style={{ borderColor: 'var(--color-border)' }}
+                    className="flex justify-between items-center"
+                    style={{
+                      padding: '8px 12px',
+                      borderBottom: index < bulkFiles.length - 1 ? '1px solid var(--color-hairline-soft)' : 'none',
+                    }}
                   >
-                    <span 
-                      className="truncate flex-1"
-                      style={{ color: 'var(--color-text-primary)' }}
+                    <span
+                      className="mono"
+                      style={{
+                        color: 'var(--color-body)',
+                        fontSize: 'var(--type-caption)',
+                        flex: 1,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
                     >
                       {file.name}
                     </span>
                     <button
                       onClick={() => removeFile(index)}
-                      className="ml-2 p-1 rounded transition-colors"
-                      style={{ color: 'var(--color-text-muted)' }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.backgroundColor = 'var(--color-error-bg)'
-                        e.currentTarget.style.color = 'var(--color-error)'
+                      style={{
+                        marginLeft: 'var(--space-xs)',
+                        padding: '4px',
+                        border: 'none',
+                        background: 'transparent',
+                        color: 'var(--color-muted)',
+                        cursor: 'pointer',
+                        borderRadius: 'var(--radius-xs)',
+                        transition: 'color 0.15s ease',
                       }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.backgroundColor = 'transparent'
-                        e.currentTarget.style.color = 'var(--color-text-muted)'
-                      }}
+                      onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--color-status-error)' }}
+                      onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--color-muted)' }}
                       title="Remove file"
                     >
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                       </svg>
                     </button>
                   </div>

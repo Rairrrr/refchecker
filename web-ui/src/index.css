@@ -1,135 +1,241 @@
 @import "tailwindcss";
 
-/* Theme variables - ChatGPT-inspired palette */
+/* ============================================================
+   RefChecker editorial theme — Cursor-inspired
+   Warm cream canvas · selective orange CTA · JetBrains Mono code
+   See: docs/design-md/cursor/DESIGN.md
+   ============================================================ */
+
 :root {
-  --color-bg-primary: #ffffff;
-  --color-bg-secondary: #f7f7f8;
-  --color-bg-tertiary: #ececf1;
-  --color-bg-hover: #e0e0e5;
-  --color-text-primary: #0d0d0d;
-  --color-text-secondary: #676767;
-  --color-text-muted: #8e8ea0;
-  --color-border: #e5e5e5;
-  --color-accent: #10a37f;
-  --color-accent-hover: #0d8a6f;
-  --color-error: #ef4146;
-  --color-error-bg: #fef2f2;
-  --color-warning: #f59e0b;
-  --color-warning-bg: #fffbeb;
-  --color-success: #10a37f;
-  --color-success-bg: #ecfdf5;
-  --color-info: #6366f1;
-  --color-info-bg: #eef2ff;
-  --color-link: #2563eb;
-  --color-suggestion: #8b5cf6;
-  --color-suggestion-bg: #f5f3ff;
-  --color-hallucination: #dc6b1d;
-  --color-hallucination-bg: #fff7ed;
-  
-  /* Sidebar */
+  /* ── Canvas + surface ── */
+  --color-canvas:        #f7f7f4;  /* warm cream page floor */
+  --color-canvas-soft:   #fafaf7;  /* sidebar / inset panes */
+  --color-surface-card:  #ffffff;  /* card surface */
+  --color-surface-strong:#e6e5e0;  /* badge / chip background */
+
+  /* ── Ink (warm near-black) ── */
+  --color-ink:           #26251e;  /* display + body emphasis */
+  --color-body:          #5a5852;  /* running text */
+  --color-muted:         #807d72;  /* sub-titles, meta */
+  --color-muted-soft:    #a09c92;  /* disabled, hints */
+
+  /* ── Hairlines ── */
+  --color-hairline:        #e6e5e0;
+  --color-hairline-soft:   #efeee8;
+  --color-hairline-strong: #cfcdc4;
+
+  /* ── Brand voltage (single CTA color, scarce) ── */
+  --color-primary:        #f54e00;  /* Cursor Orange */
+  --color-primary-active: #d04200;
+  --color-on-primary:     #ffffff;
+
+  /* ── Refchecker status palette (warm + scoped) ── */
+  --color-status-verified:    #1f8a65;  /* ✅ verified — semantic success */
+  --color-status-verified-bg: #e8f3ee;
+  --color-status-warning:     #c08532;  /* ⚠️ field diff — timeline gold */
+  --color-status-warning-bg:  #faf2e3;
+  --color-status-error:       #cf2d56;  /* ❌ / 🚩 hallucinated — semantic error */
+  --color-status-error-bg:    #fbe7ec;
+  --color-status-unknown:     #5e69d1;  /* ❓ couldn't verify — timeline lavender */
+  --color-status-unknown-bg:  #ecedf8;
+
+  /* Legacy compatibility — map old tokens to new ones so untouched
+     components keep working until they're individually restyled. */
+  --color-bg-primary:    var(--color-canvas);
+  --color-bg-secondary:  var(--color-canvas-soft);
+  --color-bg-tertiary:   var(--color-surface-strong);
+  --color-bg-hover:      var(--color-hairline-soft);
+  --color-text-primary:  var(--color-ink);
+  --color-text-secondary:var(--color-body);
+  --color-text-muted:    var(--color-muted);
+  --color-border:        var(--color-hairline);
+  --color-accent:        var(--color-primary);
+  --color-accent-hover:  var(--color-primary-active);
+  --color-error:         var(--color-status-error);
+  --color-error-bg:      var(--color-status-error-bg);
+  --color-warning:       var(--color-status-warning);
+  --color-warning-bg:    var(--color-status-warning-bg);
+  --color-success:       var(--color-status-verified);
+  --color-success-bg:    var(--color-status-verified-bg);
+  --color-info:          var(--color-status-unknown);
+  --color-info-bg:       var(--color-status-unknown-bg);
+  --color-link:          var(--color-primary);
+  --color-suggestion:    var(--color-status-unknown);
+  --color-suggestion-bg: var(--color-status-unknown-bg);
+  --color-hallucination: var(--color-status-error);
+  --color-hallucination-bg: var(--color-status-error-bg);
+
+  /* ── Typography ── */
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont,
+               'Segoe UI', 'Helvetica Neue', Helvetica, Arial,
+               'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', 'Cascadia Mono',
+               'Consolas', 'Roboto Mono', monospace;
+
+  /* Editorial type scale (Cursor display weight = 400, negative tracking) */
+  --type-display-lg:    36px;
+  --type-display-md:    26px;
+  --type-display-sm:    22px;
+  --type-title:         18px;
+  --type-body:          16px;
+  --type-body-sm:       14px;
+  --type-caption:       13px;
+  --type-caption-upper: 11px;
+
+  --tracking-display-lg:    -0.72px;
+  --tracking-display-md:    -0.325px;
+  --tracking-display-sm:    -0.11px;
+  --tracking-caption-upper: 0.88px;
+
+  /* ── Spacing (4px base) ── */
+  --space-xxs: 4px;
+  --space-xs:  8px;
+  --space-sm:  12px;
+  --space-base:16px;
+  --space-md:  20px;
+  --space-lg:  24px;
+  --space-xl:  32px;
+  --space-xxl: 48px;
+  --space-section: 80px;
+
+  /* ── Radius ── */
+  --radius-xs:  4px;
+  --radius-sm:  6px;
+  --radius-md:  8px;   /* CTA buttons, form inputs */
+  --radius-lg:  12px;  /* cards */
+  --radius-xl:  16px;
+  --radius-pill: 9999px;
+
+  /* ── Sidebar ── */
   --sidebar-width: 280px;
-  --sidebar-bg: #f9f9f9;
+  --sidebar-bg: var(--color-canvas-soft);
 }
 
+/* Dark variant — warm-tinted dark mode, not cold-corporate slate.
+   Keeps the same orange voltage and status palette so the visual
+   identity carries through. */
 .dark {
-  --color-bg-primary: #212121;
-  --color-bg-secondary: #2f2f2f;
-  --color-bg-tertiary: #424242;
-  --color-bg-hover: #525252;
-  --color-text-primary: #ececec;
-  --color-text-secondary: #b4b4b4;
-  --color-text-muted: #8e8e8e;
-  --color-border: #444444;
-  --color-accent: #10a37f;
-  --color-accent-hover: #1a7f64;
-  --color-error: #f87171;
-  --color-error-bg: #3b1818;
-  --color-warning: #fbbf24;
-  --color-warning-bg: #3b2f05;
-  --color-success: #10a37f;
-  --color-success-bg: #052e22;
-  --color-info: #818cf8;
-  --color-info-bg: #1e1b4b;
-  --color-link: #60a5fa;
-  --color-suggestion: #a78bfa;
-  --color-suggestion-bg: #2e1f4d;
-  --color-hallucination: #fb923c;
-  --color-hallucination-bg: #431c07;
-  --sidebar-bg: #171717;
+  --color-canvas:        #1a1916;
+  --color-canvas-soft:   #211f1c;
+  --color-surface-card:  #26251e;
+  --color-surface-strong:#34322a;
+
+  --color-ink:           #f5f3ee;
+  --color-body:          #c5c1b6;
+  --color-muted:         #908a7d;
+  --color-muted-soft:    #6f6a5f;
+
+  --color-hairline:        #34322a;
+  --color-hairline-soft:   #2a2823;
+  --color-hairline-strong: #45433a;
+
+  /* Brand orange unchanged — its job is to be the single voltage */
+  --color-primary:        #f54e00;
+  --color-primary-active: #ff6622;
+  --color-on-primary:     #ffffff;
+
+  /* Status colors get slightly brighter for dark canvas legibility */
+  --color-status-verified:    #4ab489;
+  --color-status-verified-bg: #1f3026;
+  --color-status-warning:     #e0a655;
+  --color-status-warning-bg:  #332617;
+  --color-status-error:       #ec5779;
+  --color-status-error-bg:    #3a1c25;
+  --color-status-unknown:     #8d97e0;
+  --color-status-unknown-bg:  #232540;
+
+  --sidebar-bg: var(--color-canvas-soft);
 }
 
-/* Base styles */
+/* ── Base styles ── */
 html {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
   margin: 0;
-  background-color: var(--color-bg-primary);
-  color: var(--color-text-primary);
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
   min-height: 100vh;
+  font-size: var(--type-body);
+  line-height: 1.5;
 }
 
 #root {
   min-height: 100vh;
 }
 
-/* Scrollbar styling */
+/* ── Editorial display type utility classes ── */
+.editorial-display-lg {
+  font-size: var(--type-display-lg);
+  font-weight: 400;
+  letter-spacing: var(--tracking-display-lg);
+  line-height: 1.2;
+}
+
+.editorial-display-md {
+  font-size: var(--type-display-md);
+  font-weight: 400;
+  letter-spacing: var(--tracking-display-md);
+  line-height: 1.25;
+}
+
+.editorial-display-sm {
+  font-size: var(--type-display-sm);
+  font-weight: 400;
+  letter-spacing: var(--tracking-display-sm);
+  line-height: 1.3;
+}
+
+.editorial-caption-upper {
+  font-size: var(--type-caption-upper);
+  font-weight: 600;
+  letter-spacing: var(--tracking-caption-upper);
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-feature-settings: 'liga' 0, 'calt' 0;
+}
+
+/* ── Scrollbar — hairline, warm tint ── */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--color-bg-secondary);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-border);
-  border-radius: 4px;
+  background: var(--color-hairline-strong);
+  border-radius: var(--radius-pill);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-text-muted);
+  background: var(--color-muted);
 }
 
-/* Spinner animation */
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.animate-spin {
-  animation: spin 1s linear infinite;
-}
-
-/* Drop zone styles */
-.drop-zone {
-  border: 2px dashed var(--color-border);
-  transition: all 0.2s ease;
-}
-
-.drop-zone.active {
-  border-color: var(--color-accent);
-  background-color: var(--color-info-bg);
-}
-
-/* Progress bar */
+/* ── Progress bar — single orange voltage, no gradient ── */
 .progress-bar {
-  background: linear-gradient(90deg, var(--color-accent) 0%, var(--color-info) 100%);
+  background-color: var(--color-primary);
 }
 
-/* History item hover - uses CSS :hover for proper behavior when items shift under cursor */
+/* ── History item hover (preserved from previous theme) ── */
 .history-item-hoverable {
   background-color: transparent;
+  transition: background-color 0.15s ease;
 }
 
 .history-item-hoverable:hover {
-  background-color: var(--color-bg-tertiary);
+  background-color: var(--color-hairline-soft);
 }
 
-/* Hide action buttons by default, show on hover */
 .history-item-actions {
   opacity: 0;
   pointer-events: none;
@@ -142,7 +248,6 @@ body {
   pointer-events: auto;
 }
 
-/* Hide cancel button by default, show on hover */
 .history-item-cancel {
   opacity: 0;
   pointer-events: none;
@@ -156,8 +261,6 @@ body {
 }
 
 /* ── Mobile responsive ── */
-
-/* Sidebar drawer */
 .sidebar-drawer {
   transition: transform 0.25s ease;
 }
@@ -166,7 +269,6 @@ body {
   transition: opacity 0.25s ease;
 }
 
-/* On touch devices, always show history-item actions (no hover) */
 @media (hover: none) {
   .history-item-actions,
   .history-item-cancel {
@@ -175,23 +277,19 @@ body {
   }
 }
 
-/* Tablet and below: use drawer instead of desktop sidebar */
 @media (max-width: 1023px) {
   .sidebar-desktop {
     display: none;
   }
-
   .mobile-break-url {
     word-break: break-all;
   }
 }
 
-/* Phone: compact header */
 @media (max-width: 639px) {
   .header-github-link {
     display: none;
   }
-
   .header-llm-selector {
     width: auto;
     min-width: 0;
@@ -199,19 +297,57 @@ body {
   }
 }
 
-/* External links: always underlined + readable color, with a clear
-   pointer cursor. Tauri's WebView swallows target=_blank — main.jsx
-   installs a global click handler that routes these through shell.open. */
+/* ── External links — discreet orange underline ── */
 a[href^="http"],
 a[href^="https"],
 a[href^="mailto:"] {
-  color: var(--color-accent, #3b82f6);
+  color: var(--color-primary);
   text-decoration: underline;
-  text-underline-offset: 2px;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
   cursor: pointer;
+  transition: text-decoration-thickness 0.1s ease;
 }
 a[href^="http"]:hover,
 a[href^="https"]:hover,
 a[href^="mailto:"]:hover {
   text-decoration-thickness: 2px;
+}
+
+/* ── Focus ring — orange, accessible ── */
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+/* ── Status badge utility ── */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  padding: var(--space-xxs) var(--space-xs);
+  border-radius: var(--radius-pill);
+  font-size: var(--type-caption-upper);
+  font-weight: 600;
+  letter-spacing: var(--tracking-caption-upper);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.status-badge--verified {
+  background-color: var(--color-status-verified-bg);
+  color: var(--color-status-verified);
+}
+.status-badge--warning {
+  background-color: var(--color-status-warning-bg);
+  color: var(--color-status-warning);
+}
+.status-badge--error {
+  background-color: var(--color-status-error-bg);
+  color: var(--color-status-error);
+}
+.status-badge--unknown {
+  background-color: var(--color-status-unknown-bg);
+  color: var(--color-status-unknown);
 }

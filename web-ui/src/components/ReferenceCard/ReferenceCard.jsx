@@ -43,9 +43,10 @@ const parseErrorDetails = (details) => {
     const citedMatch = citedLine.match(/cited:\s*(.*)/)
     const cited = citedMatch ? citedMatch[1].trim() : null
 
-    // Extract value after "actual:" (with any amount of whitespace)
+    // Extract value after "actual:" or "source says:" (with any amount of whitespace)
+    // Backend renamed `actual:` -> `source says:`; accept both for backward compatibility.
     const actualLine = lines[2]
-    const actualMatch = actualLine.match(/actual:\s*(.*)/)
+    const actualMatch = actualLine.match(/(?:actual|source says):\s*(.*)/)
     const actual = actualMatch ? actualMatch[1].trim() : null
 
     return { prefix, cited, actual, isMultiline: true }
@@ -53,7 +54,7 @@ const parseErrorDetails = (details) => {
 
   // Legacy format: "prefix cited: 'value' actual: 'value'" on one line (with quotes)
   const citedMatch = details.match(/cited:\s*'([^']*)'/)
-  const actualMatch = details.match(/actual:\s*'([^']*)'/)
+  const actualMatch = details.match(/(?:actual|source says):\s*'([^']*)'/)
 
   // Get the prefix (everything before "cited:" if it exists)
   let prefix = details
@@ -249,160 +250,64 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
     setShowExportMenu(false)
   }
 
-  const getStatusColor = () => {
+  // Map status to the editorial status token. Verified/warning/error/unknown
+  // come from --color-status-* vars; checking/pending fall back to a subtle
+  // muted tone so the spinner never dominates the layout.
+  const getStatusToken = () => {
     switch (status) {
-      case 'verified': return 'var(--color-success)'
-      case 'warning': return 'var(--color-warning)'
-      case 'error': return 'var(--color-error)'
-      case 'suggestion': return 'var(--color-suggestion)'
-      case 'hallucination': return 'var(--color-hallucination)'
-      case 'unverified': return 'var(--color-text-muted)'
-      case 'unchecked': return 'var(--color-text-muted)'
-      case 'checking': return 'var(--color-accent)'
-      case 'pending': return 'var(--color-text-muted)'
-      default: return 'var(--color-text-muted)'
+      case 'verified':       return { color: 'var(--color-status-verified)', bg: 'var(--color-status-verified-bg)', label: 'Verified',         glyph: '✓', badge: 'verified' }
+      case 'warning':        return { color: 'var(--color-status-warning)',  bg: 'var(--color-status-warning-bg)',  label: 'Field mismatch',   glyph: '⚠', badge: 'warning'  }
+      case 'error':          return { color: 'var(--color-status-error)',    bg: 'var(--color-status-error-bg)',    label: 'Error',            glyph: '✕', badge: 'error'    }
+      case 'hallucination':  return { color: 'var(--color-status-error)',    bg: 'var(--color-status-error-bg)',    label: 'Likely hallucinated', glyph: '🚩', badge: 'error' }
+      case 'suggestion':     return { color: 'var(--color-status-unknown)',  bg: 'var(--color-status-unknown-bg)',  label: 'Suggestion',       glyph: 'ⓘ', badge: 'unknown'  }
+      case 'unverified':     return { color: 'var(--color-status-unknown)',  bg: 'var(--color-status-unknown-bg)',  label: 'Unverified',       glyph: '?',      badge: 'unknown'  }
+      case 'unchecked':      return { color: 'var(--color-muted)',           bg: 'var(--color-surface-strong)',     label: 'Not checked',      glyph: '–', badge: 'unknown'  }
+      case 'checking':       return { color: 'var(--color-muted-soft)',      bg: 'var(--color-surface-strong)',     label: 'Checking',         glyph: '',       badge: 'unknown'  }
+      case 'pending':        return { color: 'var(--color-muted-soft)',      bg: 'var(--color-surface-strong)',     label: 'Queued',           glyph: '',       badge: 'unknown'  }
+      default:               return { color: 'var(--color-muted)',           bg: 'var(--color-surface-strong)',     label: 'Unknown',          glyph: '?',      badge: 'unknown'  }
     }
   }
 
-  const renderStatusIndicator = () => {
-    const commonSize = 'w-7 h-7'
+  const statusToken = getStatusToken()
 
-    if (status === 'checking') {
-      return (
-        <span
-          className="flex-shrink-0 inline-block"
-          title="Checking..."
-        >
-          <svg
-            className={`${commonSize} animate-spin`}
-            viewBox="0 0 24 24"
-            fill="none"
-            style={{ color: getStatusColor() }}
-          >
-            <circle
-              className="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              strokeWidth="3"
-            />
-            <path
-              className="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-            />
-          </svg>
-        </span>
-      )
-    }
+  // Small typographic status glyph in the matching status color. Used inline
+  // beside Warning / Error / Suggestion labels instead of the old colored SVG.
+  const renderInlineGlyph = (color, glyph) => (
+    <span
+      aria-hidden="true"
+      className="flex-shrink-0 inline-flex items-center justify-center"
+      style={{
+        color,
+        width: '16px',
+        height: '20px',
+        fontSize: '14px',
+        lineHeight: 1,
+        fontWeight: 600,
+      }}
+    >
+      {glyph}
+    </span>
+  )
 
-    if (status === 'pending') {
-      return (
-        <span
-          className="flex-shrink-0 inline-block"
-          title="Waiting in queue"
-        >
-          <svg
-            className={commonSize}
-            viewBox="0 0 24 24"
-            fill="none"
-          >
-            <circle cx="12" cy="12" r="10" fill="var(--color-bg-tertiary)" stroke={getStatusColor()} strokeWidth="2" />
-            <path d="M12 7v5l3 2" stroke={getStatusColor()} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </span>
-      )
-    }
-
-    if (status === 'error') {
-      return (
-        <span
-          className="flex-shrink-0 inline-block"
-          title="Error"
-        >
-          <svg
-            className={commonSize}
-            viewBox="0 0 24 24"
-            fill="none"
-          >
-            <circle cx="12" cy="12" r="10" fill="var(--color-error)" />
-            <path d="M12 7v6" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
-            <circle cx="12" cy="15.5" r="1.2" fill="#fff" />
-          </svg>
-        </span>
-      )
-    }
-
-    if (status === 'verified') {
-      return (
-        <span className="flex-shrink-0 inline-block" title="Verified">
-          <svg className={commonSize} viewBox="0 0 24 24" fill="none">
-            <circle cx="12" cy="12" r="10" fill="var(--color-success)" />
-            <path d="M8.5 12.5l2.5 2.5 4.5-5" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </span>
-      )
-    }
-
-    if (status === 'warning') {
-      return (
-        <span className="flex-shrink-0 inline-block" title="Warning">
-          <svg className={commonSize} viewBox="0 0 24 24" fill="none">
-            <path d="M12 2L2 20h20L12 2z" fill="var(--color-warning)" />
-            <path d="M12 9v4" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
-            <circle cx="12" cy="15.5" r="1" fill="#fff" />
-          </svg>
-        </span>
-      )
-    }
-
-    if (status === 'suggestion') {
-      return (
-        <span className="flex-shrink-0 inline-block" title="Suggestion">
-          <svg className={commonSize} viewBox="0 0 24 24" fill="none">
-            <circle cx="12" cy="12" r="10" fill="var(--color-suggestion)" />
-            <path d="M12 7v4m0 0l-2-2m2 2l2-2" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            <circle cx="12" cy="15.5" r="1.2" fill="#fff" />
-          </svg>
-        </span>
-      )
-    }
-
-    if (status === 'unchecked') {
-      return (
-        <span className="flex-shrink-0 inline-block" title="Not checked (check cancelled or timed out)">
-          <svg className={commonSize} viewBox="0 0 24 24" fill="none">
-            <circle cx="12" cy="12" r="10" fill="var(--color-text-muted)" />
-            <path d="M8 12h8" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-        </span>
-      )
-    }
-
-    if (status === 'hallucination') {
-      return (
-        <span className="flex-shrink-0 inline-block" title="Likely hallucinated">
-          <svg className={commonSize} viewBox="0 0 24 24" fill="none">
-            <circle cx="12" cy="12" r="10" fill="var(--color-hallucination)" />
-            <path d="M12 4v10M10 6l2-2 2 2" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            <circle cx="12" cy="17.5" r="1.2" fill="#fff" />
-          </svg>
-        </span>
-      )
-    }
-
-    // unverified/default
-    return (
-      <span className="flex-shrink-0 inline-block" title="Unverified">
-        <svg className={commonSize} viewBox="0 0 24 24" fill="none">
-          <circle cx="12" cy="12" r="10" fill="var(--color-text-muted)" />
-          <path d="M10.75 9.5c.1-1.1.95-2 2.2-2 1.21 0 2.2.89 2.2 1.99 0 .86-.56 1.6-1.4 1.83-.55.15-.95.63-.95 1.2v.23" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
-          <circle cx="12" cy="16" r="1" fill="#fff" />
-        </svg>
-      </span>
-    )
-  }
+  // Spinner used for checking/pending states — recolored to muted-soft so it
+  // stays subtle and never competes with the headline status badge.
+  const renderPendingSpinner = (title) => (
+    <span className="inline-flex items-center" title={title}>
+      <svg
+        className="animate-spin"
+        viewBox="0 0 24 24"
+        fill="none"
+        style={{ color: 'var(--color-muted-soft)', width: '14px', height: '14px' }}
+      >
+        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
+        <path
+          className="opacity-75"
+          fill="currentColor"
+          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+        />
+      </svg>
+    </span>
+  )
 
   // Format URL type for display
   const formatUrlType = (type) => {
@@ -462,46 +367,96 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
     .filter(issue => issue.error_type && issue.error_type !== 'unverified')
     .filter(() => !foundMetadataMatchesCitation)
 
+  // Cited/source-says micro-row: caption-upper label, mono value, hanging
+  // under the parent message. Reused by warnings and errors.
+  const renderDiffRow = (label, value) => (
+    <div className="flex" style={{ gap: 'var(--space-sm)', marginTop: 'var(--space-xxs)' }}>
+      <span
+        className="editorial-caption-upper flex-shrink-0"
+        style={{ color: 'var(--color-muted)', width: '96px', paddingTop: '2px' }}
+      >
+        {label}
+      </span>
+      <span className="mono flex-1 min-w-0" style={{ color: 'var(--color-ink)', fontSize: 'var(--type-body-sm)' }}>
+        <CollapsibleText text={value} />
+      </span>
+    </div>
+  )
+
+  const showVerificationSection = (
+    !!matchedDatabase ||
+    displayUrls.length > 0 ||
+    displayErrors.length > 0 ||
+    displayWarnings.length > 0 ||
+    reference.status === 'unverified' ||
+    reference.hallucination_assessment?.verdict === 'LIKELY' ||
+    !!reference.hallucination_check_pending ||
+    (reference.suggestions?.length ?? 0) > 0
+  )
+
   return (
-    <div
-      className="py-4 border-b font-mono text-sm"
-      style={{ borderColor: 'var(--color-border)', contentVisibility: 'auto', containIntrinsicSize: 'auto 120px' }}
+    <article
+      style={{
+        position: 'relative',
+        backgroundColor: 'var(--color-surface-card)',
+        border: '1px solid var(--color-hairline)',
+        borderLeft: `4px solid ${statusToken.color}`,
+        borderRadius: 'var(--radius-lg)',
+        marginBottom: 'var(--space-base)',
+        overflow: 'hidden',
+        contentVisibility: 'auto',
+        containIntrinsicSize: 'auto 160px',
+      }}
     >
-      {/* Reference with status column on left */}
-      <div className="flex items-start gap-3 pl-4 pr-8">
-        {/* Status indicator column - fixed width */}
-        <div className="flex-shrink-0 w-8 flex justify-center pt-0.5">
-          {renderStatusIndicator()}
+      <div
+        className="flex items-start"
+        style={{ padding: 'var(--space-lg)', gap: 'var(--space-base)' }}
+      >
+        {/* Reference number — small mono digit, right-aligned 48px column */}
+        <div
+          className="flex-shrink-0 mono"
+          style={{
+            width: '48px',
+            color: 'var(--color-muted)',
+            fontSize: 'var(--type-body-sm)',
+            textAlign: 'right',
+            paddingTop: '4px',
+            letterSpacing: '0',
+          }}
+        >
+          #{(numberToShow ?? 0) + 1}
         </div>
 
-        {/* Reference number */}
-        <span
-          className="flex-shrink-0 w-8 text-right"
-          style={{ color: 'var(--color-text-secondary)' }}
-        >
-          {(numberToShow ?? 0) + 1}.
-        </span>
-
-        {/* Reference content */}
+        {/* Body column */}
         <div className="flex-1 min-w-0">
-          {/* Title row with export button */}
-          <div className="flex items-start justify-between gap-2">
-            <div
-              className="font-bold flex-1"
-              style={{ color: 'var(--color-text-primary)' }}
+          {/* Title + export */}
+          <div className="flex items-start" style={{ gap: 'var(--space-sm)' }}>
+            <h3
+              className="editorial-display-sm flex-1 min-w-0"
+              style={{ color: 'var(--color-ink)', margin: 0, wordBreak: 'break-word' }}
             >
               {reference.title || reference.cited_url || 'Unknown Title'}
-            </div>
+            </h3>
 
             {/* Export button */}
             <div className="relative flex-shrink-0" ref={exportMenuRef}>
               <button
                 onClick={() => setShowExportMenu(!showExportMenu)}
-                className="p-1 rounded opacity-40 hover:opacity-100 transition-opacity cursor-pointer"
-                style={{ color: 'var(--color-text-secondary)' }}
+                className="cursor-pointer transition-colors"
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  padding: 'var(--space-xxs)',
+                  borderRadius: 'var(--radius-sm)',
+                  color: 'var(--color-muted)',
+                  display: 'inline-flex',
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--color-ink)' }}
+                onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--color-muted)' }}
                 title="Copy corrected reference"
+                aria-label="Export reference"
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
                 </svg>
               </button>
@@ -509,350 +464,431 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
               {/* Export dropdown menu */}
               {showExportMenu && (
                 <div
-                  className="absolute right-0 top-full mt-1 py-1 rounded-md shadow-lg z-50 min-w-[140px]"
-                  style={{ backgroundColor: 'var(--color-bg-secondary)', border: '1px solid var(--color-border)' }}
+                  className="absolute right-0 z-50"
+                  style={{
+                    top: 'calc(100% + var(--space-xxs))',
+                    minWidth: '160px',
+                    padding: 'var(--space-xxs) 0',
+                    backgroundColor: 'var(--color-surface-card)',
+                    border: '1px solid var(--color-hairline)',
+                    borderRadius: 'var(--radius-md)',
+                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)',
+                  }}
                 >
-                  <button
-                    onClick={() => handleExport('markdown')}
-                    className="w-full px-3 py-1.5 text-left text-xs hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer flex items-center gap-2"
-                    style={{ color: 'var(--color-text-primary)' }}
-                  >
-                    <span>📝</span> Markdown
-                  </button>
-                  <button
-                    onClick={() => handleExport('plaintext')}
-                    className="w-full px-3 py-1.5 text-left text-xs hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer flex items-center gap-2"
-                    style={{ color: 'var(--color-text-primary)' }}
-                  >
-                    <span>📄</span> Plain Text
-                  </button>
-                  <button
-                    onClick={() => handleExport('bibtex')}
-                    className="w-full px-3 py-1.5 text-left text-xs hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer flex items-center gap-2"
-                    style={{ color: 'var(--color-text-primary)' }}
-                  >
-                    <span>📚</span> BibTeX
-                  </button>
+                  {[
+                    { fmt: 'markdown', label: 'Markdown' },
+                    { fmt: 'plaintext', label: 'Plain Text' },
+                    { fmt: 'bibtex', label: 'BibTeX' },
+                  ].map(({ fmt, label }) => (
+                    <button
+                      key={fmt}
+                      onClick={() => handleExport(fmt)}
+                      className="w-full text-left cursor-pointer transition-colors"
+                      style={{
+                        padding: 'var(--space-xs) var(--space-sm)',
+                        fontSize: 'var(--type-body-sm)',
+                        color: 'var(--color-body)',
+                        background: 'transparent',
+                        border: 'none',
+                      }}
+                      onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--color-hairline-soft)' }}
+                      onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent' }}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
           </div>
 
-          {/* Authors */}
+          {/* Authors — body color, ` · ` separator */}
           {reference.authors?.length > 0 && (
             <div
-              style={{ color: 'var(--color-text-secondary)' }}
+              style={{
+                color: 'var(--color-body)',
+                fontSize: 'var(--type-body)',
+                marginTop: 'var(--space-xs)',
+                wordBreak: 'break-word',
+              }}
             >
-              {formatAuthors(reference.authors)}
+              {formatAuthors(reference.authors).replace(/,\s+/g, ' · ')}
             </div>
           )}
 
-          {/* Venue */}
-          {reference.venue && reference.venue !== 0 && reference.venue !== '0' && (
+          {/* Venue · Year — single line, muted, year in mono */}
+          {((reference.venue && reference.venue !== 0 && reference.venue !== '0') ||
+            (reference.year && reference.year !== 0 && reference.year !== '0')) && (
             <div
-              style={{ color: 'var(--color-text-secondary)' }}
+              style={{
+                color: 'var(--color-muted)',
+                fontSize: 'var(--type-body-sm)',
+                marginTop: 'var(--space-xxs)',
+              }}
             >
-              {reference.venue}
+              {reference.venue && reference.venue !== 0 && reference.venue !== '0' && (
+                <span>{reference.venue}</span>
+              )}
+              {reference.venue && reference.venue !== 0 && reference.venue !== '0' &&
+                reference.year && reference.year !== 0 && reference.year !== '0' && (
+                <span> · </span>
+              )}
+              {reference.year && reference.year !== 0 && reference.year !== '0' && (
+                <span className="mono">{reference.year}</span>
+              )}
             </div>
           )}
 
-          {/* Year */}
-          {reference.year && reference.year !== 0 && reference.year !== '0' && (
-            <div
-              style={{ color: 'var(--color-text-secondary)' }}
-            >
-              {reference.year}
-            </div>
-          )}
-
-          {/* Cited URL */}
+          {/* Cited URL — mono, body color, hairline underline on hover */}
           {reference.cited_url && (
-            <div>
+            <div style={{ marginTop: 'var(--space-xs)' }}>
               <a
                 href={reference.cited_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:underline mobile-break-url"
-                style={{ color: 'var(--color-link)' }}
+                onClick={handleExternalClick(reference.cited_url)}
+                className="mono mobile-break-url"
+                style={{
+                  color: 'var(--color-body)',
+                  fontSize: 'var(--type-body-sm)',
+                  textDecoration: 'none',
+                  borderBottom: '1px solid transparent',
+                  transition: 'border-color 0.15s ease, color 0.15s ease',
+                  wordBreak: 'break-all',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.borderBottomColor = 'var(--color-hairline-strong)'
+                  e.currentTarget.style.color = 'var(--color-ink)'
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.borderBottomColor = 'transparent'
+                  e.currentTarget.style.color = 'var(--color-body)'
+                }}
               >
                 {reference.cited_url}
               </a>
             </div>
           )}
 
-          {/* Divider before verification results */}
-          {(displayUrls.length > 0 ||
-            displayErrors.length > 0 ||
-            displayWarnings.length > 0 ||
-            reference.status === 'unverified') && (
-            <div className="my-3 flex items-center gap-3">
-              <span className="text-xs uppercase tracking-wide font-medium" style={{ color: 'var(--color-text-muted)' }}>
-                Verification
-              </span>
-              <div className="flex-1 border-t" style={{ borderColor: 'var(--color-border)' }} />
-            </div>
-          )}
-
-          {matchedDatabase && (
-            <div className="flex mb-1">
-              <span
-                className="flex-shrink-0"
-                style={{ color: 'var(--color-text-secondary)', width: '120px' }}
-              >
-                Matched DB:
-              </span>
-              <span style={{ color: 'var(--color-text)' }}>
-                {matchedDatabase}
-              </span>
-            </div>
-          )}
-
-          {/* Authoritative URLs - deduplicate arxiv URLs (prefer abs over pdf) */}
-          {(() => {
-            const urls = displayUrls
-            // Group by type and deduplicate arxiv
-            const seenTypes = new Set()
-            const filteredUrls = urls.filter(urlObj => {
-              // For arxiv, only show abs URL (skip pdf if we already have abs)
-              if (urlObj.type === 'arxiv') {
-                if (seenTypes.has('arxiv')) return false
-                // Prefer abs URL over pdf
-                const hasAbsUrl = urls.some(u => u.type === 'arxiv' && u.url?.includes('/abs/'))
-                if (hasAbsUrl && urlObj.url?.includes('/pdf/')) return false
-                seenTypes.add('arxiv')
-                return true
-              }
-              // For other types, show all
-              return true
-            })
-
-            return filteredUrls.map((urlObj, i) => (
+          {/* Verification section */}
+          {showVerificationSection && (
+            <>
               <div
-                key={i}
-                className="flex gap-2"
-                style={{ minWidth: 0 }}
+                className="flex items-center"
+                style={{
+                  gap: 'var(--space-sm)',
+                  marginTop: 'var(--space-lg)',
+                  marginBottom: 'var(--space-sm)',
+                }}
               >
-                <span
-                  className="flex-shrink-0"
-                  style={{ color: 'var(--color-text-secondary)', width: '120px' }}
-                >
-                  {formatUrlType(urlObj.type)}:
+                <span className="editorial-caption-upper" style={{ color: 'var(--color-muted)' }}>
+                  Verification
                 </span>
-                <a
-                  href={urlObj.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={handleExternalClick(urlObj.url)}
-                  className="hover:underline"
+                <div
+                  className="flex-1"
+                  style={{ borderTop: '1px solid var(--color-hairline)' }}
+                />
+              </div>
+
+              {/* Headline status badge + matched DB */}
+              {(status === 'verified' || status === 'warning' || status === 'error' ||
+                status === 'suggestion' || status === 'unverified' || status === 'unchecked' ||
+                status === 'hallucination' || matchedDatabase) && (
+                <div className="flex items-center flex-wrap" style={{ gap: 'var(--space-xs)' }}>
+                  {(status === 'verified' || status === 'warning' || status === 'error' ||
+                    status === 'suggestion' || status === 'unverified' || status === 'unchecked' ||
+                    status === 'hallucination') && (
+                    <span className={`status-badge status-badge--${statusToken.badge}`}>
+                      <span aria-hidden="true">{statusToken.glyph}</span>
+                      <span>{statusToken.label}</span>
+                    </span>
+                  )}
+                  {matchedDatabase && (
+                    <span style={{ color: 'var(--color-muted)', fontSize: 'var(--type-body-sm)' }}>
+                      · {matchedDatabase}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Checking / pending — subtle spinner row */}
+              {(status === 'checking' || status === 'pending') && (
+                <div
+                  className="flex items-center"
                   style={{
-                    color: 'var(--color-link)',
-                    overflowWrap: 'anywhere',
-                    wordBreak: 'break-all',
-                    minWidth: 0,
-                    flex: '1 1 auto',
+                    gap: 'var(--space-xs)',
+                    marginTop: 'var(--space-xs)',
+                    color: 'var(--color-muted)',
+                    fontSize: 'var(--type-body-sm)',
                   }}
                 >
-                  {urlObj.url}
-                </a>
-              </div>
-            ))
-          })()}
+                  {renderPendingSpinner(status === 'checking' ? 'Checking...' : 'Queued')}
+                  <span>{status === 'checking' ? 'Checking…' : 'Queued for check'}</span>
+                </div>
+              )}
 
-          {/* Unverified message */}
-          {reference.status === 'unverified' && (
-            <div
-              className="flex items-start gap-2"
-              style={{ color: 'var(--color-text-muted)', wordBreak: 'break-word' }}
-            >
-              <span className="pt-0.5 inline-block flex-shrink-0">
-                <svg
-                  className="w-4 h-4"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
+              {/* Authoritative URLs - deduplicate arxiv URLs (prefer abs over pdf) */}
+              {(() => {
+                const urls = displayUrls
+                const seenTypes = new Set()
+                const filteredUrls = urls.filter(urlObj => {
+                  if (urlObj.type === 'arxiv') {
+                    if (seenTypes.has('arxiv')) return false
+                    const hasAbsUrl = urls.some(u => u.type === 'arxiv' && u.url?.includes('/abs/'))
+                    if (hasAbsUrl && urlObj.url?.includes('/pdf/')) return false
+                    seenTypes.add('arxiv')
+                    return true
+                  }
+                  return true
+                })
+
+                if (filteredUrls.length === 0) return null
+
+                return (
+                  <div style={{ marginTop: 'var(--space-sm)', display: 'flex', flexDirection: 'column', gap: 'var(--space-xxs)' }}>
+                    {filteredUrls.map((urlObj, i) => (
+                      <div key={i} className="flex" style={{ gap: 'var(--space-sm)', minWidth: 0 }}>
+                        <span
+                          className="editorial-caption-upper flex-shrink-0"
+                          style={{ color: 'var(--color-muted)', width: '96px', paddingTop: '2px' }}
+                        >
+                          {formatUrlType(urlObj.type)}
+                        </span>
+                        <a
+                          href={urlObj.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={handleExternalClick(urlObj.url)}
+                          className="mono"
+                          style={{
+                            color: 'var(--color-body)',
+                            fontSize: 'var(--type-body-sm)',
+                            textDecoration: 'none',
+                            borderBottom: '1px solid transparent',
+                            transition: 'border-color 0.15s ease, color 0.15s ease',
+                            overflowWrap: 'anywhere',
+                            wordBreak: 'break-all',
+                            minWidth: 0,
+                            flex: '1 1 auto',
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.borderBottomColor = 'var(--color-hairline-strong)'
+                            e.currentTarget.style.color = 'var(--color-ink)'
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.borderBottomColor = 'transparent'
+                            e.currentTarget.style.color = 'var(--color-body)'
+                          }}
+                        >
+                          {urlObj.url}
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                )
+              })()}
+
+              {/* Unverified subreason */}
+              {reference.status === 'unverified' && (
+                <div
+                  style={{
+                    marginTop: 'var(--space-sm)',
+                    color: 'var(--color-body)',
+                    fontSize: 'var(--type-body-sm)',
+                    wordBreak: 'break-word',
+                  }}
                 >
-                  <circle cx="12" cy="12" r="10" />
-                  <text x="12" y="16" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="bold">?</text>
-                </svg>
-              </span>
-              <div>
-                <div>Could not verify: {reference.title || 'Unknown'}</div>
-                {reference.errors?.find(e => e.error_type === 'unverified') && (
-                  <div>
-                    Subreason: {renderTextWithLinks(reference.errors.find(e => e.error_type === 'unverified')?.error_details || 'Paper not found by any checker')}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Hallucination assessment */}
-          {reference.hallucination_assessment?.verdict === 'LIKELY' && !foundMetadataMatchesCitation && (
-            <div className="flex items-start gap-2 text-xs mt-1" style={{ color: 'var(--color-hallucination)' }}>
-              <span className="flex-shrink-0 mt-0.5">🚩</span>
-              <div>
-                <div className="font-medium">Likely hallucinated</div>
-                {reference.hallucination_assessment.explanation && (
-                  <div>
-                    {reference.hallucination_assessment.explanation}
-                  </div>
-                )}
-                {reference.hallucination_assessment.link && (
-                  <div className="mt-0.5">
-                    <a href={reference.hallucination_assessment.link} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: 'var(--color-hallucination)' }}>
-                      {reference.hallucination_assessment.link}
-                    </a>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Hallucination check pending indicator — shows when:
-              1. Backend explicitly set hallucination_check_pending, OR
-              2. Ref is unverified during an active check (LLM check hasn't started yet) */}
-          {!reference.hallucination_assessment && (
-            reference.hallucination_check_pending ||
-            (status === 'checking' && reference.errors?.some(e => e.error_type === 'unverified'))
-          ) && (
-            <div className="flex items-center gap-2 text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>
-              <span>{reference.hallucination_check_pending ? 'Checking for hallucination with LLM...' : 'Awaiting LLM hallucination check...'}</span>
-            </div>
-          )}
-
-          {/* Warnings */}
-          {displayWarnings.map((warning, i) => {
-            const parsedDetails = parseErrorDetails(warning.error_details)
-            const hasParsedCitedActual = parsedDetails?.cited || parsedDetails?.actual
-
-            // Extract version annotation from error_type if present
-            const extractVersionAnnotation = (type) => {
-              if (!type) return null
-              const match = type.match(/\(v\d+\s+vs\s+v\d+\s+update\)/i)
-              return match ? match[0] : null
-            }
-
-            const versionAnnotation = extractVersionAnnotation(warning.error_type)
-
-            // Use prefix from error_details and append version annotation if present
-            const baseText = (hasParsedCitedActual && typeof parsedDetails?.prefix === 'string')
-              ? parsedDetails.prefix.replace(/:$/, '')
-              : (warning.error_details || `${formatWarningType(warning.error_type)} mismatch`)
-
-            const warningText = versionAnnotation && baseText && !baseText.includes(versionAnnotation)
-              ? `${baseText} ${versionAnnotation}`
-              : (baseText || '')
-
-            return (
-              <div
-                key={`warning-${i}`}
-                style={{ color: 'var(--color-warning)', wordBreak: 'break-word' }}
-              >
-                <div className="flex items-start gap-2">
-                  <span>⚠️</span>
-                  <span><span className="font-bold">Warning:</span> {warningText}</span>
+                  <div>Could not verify: {reference.title || 'Unknown'}</div>
+                  {reference.errors?.find(e => e.error_type === 'unverified') && (
+                    <div style={{ marginTop: 'var(--space-xxs)', color: 'var(--color-muted)' }}>
+                      Subreason: {renderTextWithLinks(reference.errors.find(e => e.error_type === 'unverified')?.error_details || 'Paper not found by any checker')}
+                    </div>
+                  )}
                 </div>
-                {/* Show parsed cited/actual on separate lines, or use direct fields */}
-                {(parsedDetails?.cited || warning.cited_value) && (
-                  <div className="flex ml-6">
-                    <span className="flex-shrink-0" style={{ width: '70px' }}><span className="font-bold">cited:</span></span>
-                    <CollapsibleText text={parsedDetails?.cited || warning.cited_value} />
+              )}
+
+              {/* Hallucination assessment — prominent rose callout */}
+              {reference.hallucination_assessment?.verdict === 'LIKELY' && !foundMetadataMatchesCitation && (
+                <div
+                  style={{
+                    marginTop: 'var(--space-sm)',
+                    padding: 'var(--space-sm) var(--space-base)',
+                    backgroundColor: 'var(--color-status-error-bg)',
+                    color: 'var(--color-status-error)',
+                    borderRadius: 'var(--radius-md)',
+                  }}
+                >
+                  <div className="flex items-start" style={{ gap: 'var(--space-xs)' }}>
+                    <span aria-hidden="true" style={{ fontSize: '16px', lineHeight: '20px', flexShrink: 0 }}>🚩</span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="editorial-caption-upper">Likely hallucinated</div>
+                      {reference.hallucination_assessment.explanation && (
+                        <div style={{ marginTop: 'var(--space-xxs)', fontSize: 'var(--type-body-sm)', color: 'var(--color-status-error)' }}>
+                          {reference.hallucination_assessment.explanation}
+                        </div>
+                      )}
+                      {reference.hallucination_assessment.link && (
+                        <div style={{ marginTop: 'var(--space-xxs)' }}>
+                          <a
+                            href={reference.hallucination_assessment.link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={handleExternalClick(reference.hallucination_assessment.link)}
+                            className="mono"
+                            style={{
+                              color: 'var(--color-status-error)',
+                              fontSize: 'var(--type-body-sm)',
+                              textDecoration: 'underline',
+                              textUnderlineOffset: '3px',
+                              wordBreak: 'break-all',
+                            }}
+                          >
+                            {reference.hallucination_assessment.link}
+                          </a>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                )}
-                {(parsedDetails?.actual || warning.actual_value) && (
-                  <div className="flex ml-6">
-                    <span className="flex-shrink-0" style={{ width: '70px' }}><span className="font-bold">actual:</span></span>
-                    <CollapsibleText text={parsedDetails?.actual || warning.actual_value} />
-                  </div>
-                )}
-              </div>
-            )
-          })}
+                </div>
+              )}
 
-          {/* Errors (non-unverified) */}
-          {displayErrors.map((error, i) => {
-            const parsedDetails = parseErrorDetails(error.error_details)
-            const hasParsedCitedActual = parsedDetails?.cited || parsedDetails?.actual
-
-            // Extract version annotation from error_type if present (e.g., "title (v3 vs v1 update)" -> "(v3 vs v1 update)")
-            const extractVersionAnnotation = (type) => {
-              if (!type) return null
-              const match = type.match(/\(v\d+\s+vs\s+v\d+\s+update\)/i)
-              return match ? match[0] : null
-            }
-
-            const versionAnnotation = extractVersionAnnotation(error.error_type)
-
-            // Use prefix from error_details and append version annotation if present
-            const baseText = (hasParsedCitedActual && typeof parsedDetails?.prefix === 'string')
-              ? parsedDetails.prefix
-              : (error.error_details || error.error_type)
-
-            const errorText = versionAnnotation && baseText && !baseText.includes(versionAnnotation)
-              ? `${baseText} ${versionAnnotation}`
-              : (baseText || '')
-            return (
-              <div
-                key={`error-${i}`}
-                style={{ color: 'var(--color-error)', wordBreak: 'break-word' }}
-              >
-                <div className="flex items-start gap-2">
-                  <span className="pt-0.5 inline-block flex-shrink-0">
-                    <svg
-                      className="w-4 h-4"
-                      viewBox="0 0 24 24"
-                      fill="currentColor"
-                    >
-                      <circle cx="12" cy="12" r="10" />
-                      <path d="M12 7v6" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
-                      <circle cx="12" cy="15.5" r="1.2" fill="#fff" />
-                    </svg>
-                  </span>
+              {/* Hallucination check pending */}
+              {!reference.hallucination_assessment && (
+                reference.hallucination_check_pending ||
+                (status === 'checking' && reference.errors?.some(e => e.error_type === 'unverified'))
+              ) && (
+                <div
+                  className="flex items-center"
+                  style={{
+                    gap: 'var(--space-xs)',
+                    marginTop: 'var(--space-xs)',
+                    color: 'var(--color-muted)',
+                    fontSize: 'var(--type-body-sm)',
+                  }}
+                >
+                  {renderPendingSpinner('Hallucination check pending')}
                   <span>
-                    <span className="font-bold">Error:</span> {hasParsedCitedActual ? errorText : renderTextWithLinks(errorText)}
+                    {reference.hallucination_check_pending
+                      ? 'Checking for hallucination with LLM…'
+                      : 'Awaiting LLM hallucination check…'}
                   </span>
                 </div>
-                {/* Show parsed cited/actual on separate lines, or use direct fields */}
-                {(parsedDetails?.cited || error.cited_value) && (
-                  <div className="flex ml-6">
-                    <span className="flex-shrink-0" style={{ width: '70px' }}><span className="font-bold">cited:</span></span>
-                    <CollapsibleText text={parsedDetails?.cited || error.cited_value} />
-                  </div>
-                )}
-                {(parsedDetails?.actual || error.actual_value) && (
-                  <div className="flex ml-6">
-                    <span className="flex-shrink-0" style={{ width: '70px' }}><span className="font-bold">actual:</span></span>
-                    <CollapsibleText text={parsedDetails?.actual || error.actual_value} />
-                  </div>
-                )}
-              </div>
-            )
-          })}
+              )}
 
-          {/* Information messages (e.g., missing arXiv URL) - rendered as suggestions */}
-          {reference.suggestions?.map((suggestion, i) => (
-            <div
-              key={`suggestion-${i}`}
-              style={{ color: 'var(--color-suggestion)', wordBreak: 'break-word' }}
-            >
-              <div className="flex items-start gap-2">
-                <span className="pt-0.5 inline-block flex-shrink-0">
-                  <svg
-                    className="w-4 h-4"
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
+              {/* Warnings */}
+              {displayWarnings.map((warning, i) => {
+                const parsedDetails = parseErrorDetails(warning.error_details)
+                const hasParsedCitedActual = parsedDetails?.cited || parsedDetails?.actual
+
+                const extractVersionAnnotation = (type) => {
+                  if (!type) return null
+                  const match = type.match(/\(v\d+\s+vs\s+v\d+\s+update\)/i)
+                  return match ? match[0] : null
+                }
+
+                const versionAnnotation = extractVersionAnnotation(warning.error_type)
+
+                const baseText = (hasParsedCitedActual && typeof parsedDetails?.prefix === 'string')
+                  ? parsedDetails.prefix.replace(/:$/, '')
+                  : (warning.error_details || `${formatWarningType(warning.error_type)} mismatch`)
+
+                const warningText = versionAnnotation && baseText && !baseText.includes(versionAnnotation)
+                  ? `${baseText} ${versionAnnotation}`
+                  : (baseText || '')
+
+                return (
+                  <div
+                    key={`warning-${i}`}
+                    style={{ marginTop: 'var(--space-sm)', wordBreak: 'break-word' }}
                   >
-                    <circle cx="12" cy="12" r="10" />
-                    <path d="M12 7v4m0 0l-2-2m2 2l2-2" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    <circle cx="12" cy="15.5" r="1.2" fill="#fff" />
-                  </svg>
-                </span>
-                <span><span className="font-bold">Suggestion:</span> {renderTextWithLinks(suggestion.suggestion_details || suggestion)}</span>
-              </div>
-            </div>
-          ))}
+                    <div className="flex items-start" style={{ gap: 'var(--space-xs)' }}>
+                      {renderInlineGlyph('var(--color-status-warning)', '⚠')}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div className="flex items-baseline flex-wrap" style={{ gap: 'var(--space-xs)' }}>
+                          <span className="editorial-caption-upper" style={{ color: 'var(--color-status-warning)' }}>
+                            Warning
+                          </span>
+                          <span style={{ color: 'var(--color-body)', fontSize: 'var(--type-body)' }}>{warningText}</span>
+                        </div>
+                        {(parsedDetails?.cited || warning.cited_value) && renderDiffRow('cited', parsedDetails?.cited || warning.cited_value)}
+                        {(parsedDetails?.actual || warning.actual_value) && renderDiffRow('source says', parsedDetails?.actual || warning.actual_value)}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+
+              {/* Errors (non-unverified) */}
+              {displayErrors.map((error, i) => {
+                const parsedDetails = parseErrorDetails(error.error_details)
+                const hasParsedCitedActual = parsedDetails?.cited || parsedDetails?.actual
+
+                const extractVersionAnnotation = (type) => {
+                  if (!type) return null
+                  const match = type.match(/\(v\d+\s+vs\s+v\d+\s+update\)/i)
+                  return match ? match[0] : null
+                }
+
+                const versionAnnotation = extractVersionAnnotation(error.error_type)
+
+                const baseText = (hasParsedCitedActual && typeof parsedDetails?.prefix === 'string')
+                  ? parsedDetails.prefix
+                  : (error.error_details || error.error_type)
+
+                const errorText = versionAnnotation && baseText && !baseText.includes(versionAnnotation)
+                  ? `${baseText} ${versionAnnotation}`
+                  : (baseText || '')
+
+                return (
+                  <div
+                    key={`error-${i}`}
+                    style={{ marginTop: 'var(--space-sm)', wordBreak: 'break-word' }}
+                  >
+                    <div className="flex items-start" style={{ gap: 'var(--space-xs)' }}>
+                      {renderInlineGlyph('var(--color-status-error)', '✕')}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div className="flex items-baseline flex-wrap" style={{ gap: 'var(--space-xs)' }}>
+                          <span className="editorial-caption-upper" style={{ color: 'var(--color-status-error)' }}>
+                            Error
+                          </span>
+                          <span style={{ color: 'var(--color-body)', fontSize: 'var(--type-body)' }}>
+                            {hasParsedCitedActual ? errorText : renderTextWithLinks(errorText)}
+                          </span>
+                        </div>
+                        {(parsedDetails?.cited || error.cited_value) && renderDiffRow('cited', parsedDetails?.cited || error.cited_value)}
+                        {(parsedDetails?.actual || error.actual_value) && renderDiffRow('source says', parsedDetails?.actual || error.actual_value)}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+
+              {/* Suggestions (info) */}
+              {reference.suggestions?.map((suggestion, i) => (
+                <div
+                  key={`suggestion-${i}`}
+                  style={{ marginTop: 'var(--space-sm)', wordBreak: 'break-word' }}
+                >
+                  <div className="flex items-start" style={{ gap: 'var(--space-xs)' }}>
+                    {renderInlineGlyph('var(--color-status-unknown)', 'ⓘ')}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="flex items-baseline flex-wrap" style={{ gap: 'var(--space-xs)' }}>
+                        <span className="editorial-caption-upper" style={{ color: 'var(--color-status-unknown)' }}>
+                          Suggestion
+                        </span>
+                        <span style={{ color: 'var(--color-body)', fontSize: 'var(--type-body)' }}>
+                          {renderTextWithLinks(suggestion.suggestion_details || suggestion)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </>
+          )}
         </div>
       </div>
-    </div>
+    </article>
   )
 }, (prevProps, nextProps) => {
   // Custom comparator: skip re-render if reference data hasn't changed

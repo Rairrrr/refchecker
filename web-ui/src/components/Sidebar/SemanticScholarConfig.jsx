@@ -2,9 +2,13 @@ import { useState } from 'react'
 import * as api from '../../utils/api'
 import { logger } from '../../utils/logger'
 import { useKeyStore } from '../../stores/useKeyStore'
+import Button from '../common/Button'
 
 /**
- * Semantic Scholar API key configuration component
+ * Semantic Scholar API key configuration component.
+ *
+ * Editorial restyle: section header in caption-upper, mono input field,
+ * Button common component for save/delete/cancel actions.
  */
 export default function SemanticScholarConfig() {
   const { hasKey, setKey, deleteKey } = useKeyStore()
@@ -21,7 +25,6 @@ export default function SemanticScholarConfig() {
     }
 
     try {
-      // First validate the API key
       setIsValidating(true)
       setError(null)
 
@@ -32,11 +35,10 @@ export default function SemanticScholarConfig() {
         setIsValidating(false)
         return
       }
-      
+
       logger.info('SemanticScholarConfig', 'API key validated successfully')
       setIsValidating(false)
 
-      // Store in memory for this tab only.
       setIsSaving(true)
       setKey('semantic_scholar', apiKey.trim())
       setIsEditing(false)
@@ -51,7 +53,7 @@ export default function SemanticScholarConfig() {
     }
   }
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     try {
       setIsSaving(true)
       setError(null)
@@ -73,70 +75,76 @@ export default function SemanticScholarConfig() {
     setError(null)
   }
 
+  const inputStyle = {
+    backgroundColor: 'var(--color-surface-card)',
+    border: `1px solid ${error ? 'var(--color-status-error)' : 'var(--color-hairline-strong)'}`,
+    borderRadius: 'var(--radius-md)',
+    color: 'var(--color-ink)',
+    fontSize: 'var(--type-body-sm)',
+    fontFamily: 'var(--font-mono)',
+    padding: '8px 12px',
+    width: '100%',
+    outline: 'none',
+  }
+
   return (
     <div>
-      <h2 
-        className="text-sm font-semibold mb-2 uppercase tracking-wide"
-        style={{ color: 'var(--color-text-secondary)' }}
+      <h2
+        className="editorial-caption-upper"
+        style={{
+          color: 'var(--color-muted)',
+          marginBottom: 'var(--space-xs)',
+        }}
       >
         Semantic Scholar
       </h2>
 
       {/* Status display */}
       {!isEditing ? (
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span 
-              className="text-sm"
-              style={{ color: 'var(--color-text-primary)' }}
+        <div className="flex items-center justify-between" style={{ gap: 'var(--space-xs)' }}>
+          <div className="flex items-center" style={{ gap: 'var(--space-xs)' }}>
+            <span
+              style={{
+                fontSize: 'var(--type-body-sm)',
+                color: 'var(--color-ink)',
+              }}
             >
-              API Key:
+              API Key
             </span>
             {hasKey('semantic_scholar') ? (
-              <span 
-                className="text-xs px-2 py-0.5 rounded"
-                style={{ 
-                  backgroundColor: 'var(--color-success-bg)',
-                  color: 'var(--color-success)'
-                }}
-              >
-                ✓ Set
+              <span className="status-badge status-badge--verified">
+                Set
               </span>
             ) : (
-              <span 
-                className="text-xs"
-                style={{ color: 'var(--color-text-muted)' }}
+              <span
+                style={{
+                  fontSize: 'var(--type-caption)',
+                  color: 'var(--color-muted)',
+                }}
               >
                 Not set
               </span>
             )}
           </div>
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setIsEditing(true)}
-            className="text-sm px-2 py-1 rounded transition-colors cursor-pointer"
-            style={{ color: 'var(--color-accent)' }}
           >
             {hasKey('semantic_scholar') ? 'Edit' : 'Add'}
-          </button>
+          </Button>
         </div>
       ) : (
         /* Edit form */
-        <div className="space-y-2">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-xs)' }}>
           <input
             type="password"
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
-            onPaste={(e) => {
-              // Ensure paste works
-              e.stopPropagation()
-            }}
-            placeholder={hasKey('semantic_scholar') ? "Enter new key..." : "Enter API key..."}
-            className="w-full px-3 py-2 text-sm rounded border"
-            style={{
-              backgroundColor: 'var(--color-bg-primary)',
-              borderColor: error ? 'var(--color-error)' : 'var(--color-border)',
-              color: 'var(--color-text-primary)',
-            }}
+            onPaste={(e) => e.stopPropagation()}
+            placeholder={hasKey('semantic_scholar') ? 'Enter new key…' : 'Enter API key…'}
+            className="mono"
+            style={inputStyle}
             disabled={isSaving || isValidating}
             autoFocus
             onKeyDown={(e) => {
@@ -144,61 +152,56 @@ export default function SemanticScholarConfig() {
               if (e.key === 'Escape') handleCancel()
             }}
           />
-          
+
           {error && (
-            <div 
-              className="text-xs"
-              style={{ color: 'var(--color-error)' }}
+            <div
+              style={{
+                fontSize: 'var(--type-caption)',
+                color: 'var(--color-status-error)',
+              }}
             >
               {error}
             </div>
           )}
 
-          <div className="flex gap-2">
-            <button
+          <div className="flex" style={{ gap: 'var(--space-xs)' }}>
+            <Button
+              variant="primary"
+              size="sm"
               onClick={handleSave}
               disabled={isSaving || isValidating || !apiKey.trim()}
-              className="flex-1 px-3 py-1.5 text-sm rounded"
-              style={{
-                backgroundColor: 'var(--color-accent)',
-                color: 'white',
-                opacity: isSaving || isValidating || !apiKey.trim() ? 0.5 : 1,
-              }}
+              loading={isValidating || isSaving}
             >
-              {isValidating ? 'Validating...' : isSaving ? 'Saving...' : 'Save'}
-            </button>
+              {isValidating ? 'Validating…' : isSaving ? 'Saving…' : 'Save'}
+            </Button>
             {hasKey('semantic_scholar') && (
-              <button
+              <Button
+                variant="danger"
+                size="sm"
                 onClick={handleDelete}
                 disabled={isSaving || isValidating}
-                className="px-3 py-1.5 text-sm rounded"
-                style={{
-                  backgroundColor: 'var(--color-error-bg)',
-                  color: 'var(--color-error)',
-                  opacity: isSaving || isValidating ? 0.5 : 1,
-                }}
               >
                 Delete
-              </button>
+              </Button>
             )}
-            <button
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={handleCancel}
               disabled={isSaving || isValidating}
-              className="px-3 py-1.5 text-sm rounded border"
-              style={{
-                borderColor: 'var(--color-border)',
-                color: 'var(--color-text-secondary)',
-              }}
             >
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
-      <div 
-        className="text-xs mt-2"
-        style={{ color: 'var(--color-text-muted)' }}
+      <div
+        style={{
+          fontSize: 'var(--type-caption)',
+          color: 'var(--color-muted)',
+          marginTop: 'var(--space-xs)',
+        }}
       >
         Optional. Stored in memory for this tab only.
       </div>

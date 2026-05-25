@@ -11,11 +11,16 @@ const MIN_WIDTH = 220
 const MAX_WIDTH = 500
 const DEFAULT_WIDTH = 280
 const STORAGE_KEY = 'refchecker-sidebar-width'
+const APP_VERSION = '1.0.0'
+const GITHUB_URL = 'https://github.com/markrussinovich/refchecker'
 
 /**
  * Sidebar component containing LLM selector and history list.
  * On mobile (<=1023px) it renders as a slide-out drawer controlled by
  * `mobileOpen` / `onMobileClose` props from App.
+ *
+ * Editorial restyle: cream-soft canvas, hairline separators, line-icons only,
+ * .editorial-caption-upper for section headers.
  */
 export default function Sidebar({ mobileOpen, onMobileClose }) {
   const { fetchConfigs } = useConfigStore()
@@ -81,9 +86,34 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
 
   const sidebarContent = (
     <>
-      {/* New Refcheck button - fixed at top */}
-      <div className="flex-shrink-0 px-3 py-3">
-        <button 
+      {/* Wordmark header — small editorial display */}
+      <div
+        className="flex-shrink-0"
+        style={{
+          padding: 'var(--space-base) var(--space-base) var(--space-sm)',
+          borderBottom: '1px solid var(--color-hairline)',
+        }}
+      >
+        <div
+          className="editorial-display-sm"
+          style={{ color: 'var(--color-ink)', lineHeight: 1.1 }}
+        >
+          RefChecker
+        </div>
+        <div
+          className="editorial-caption-upper"
+          style={{ color: 'var(--color-muted)', marginTop: '2px' }}
+        >
+          citation verifier
+        </div>
+      </div>
+
+      {/* New Refcheck — primary CTA */}
+      <div
+        className="flex-shrink-0"
+        style={{ padding: 'var(--space-sm) var(--space-base)' }}
+      >
+        <button
           onClick={() => {
             ensureNewRefcheckItem()
             if (status !== 'checking') {
@@ -91,39 +121,51 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
             }
             selectCheck(-1)
           }}
-          className="w-full px-3 py-2 flex items-center gap-2 cursor-pointer transition-colors rounded-md hover:bg-[var(--color-bg-tertiary)]"
+          className="w-full flex items-center justify-center transition-colors cursor-pointer"
+          style={{
+            gap: 'var(--space-xs)',
+            padding: '10px 14px',
+            backgroundColor: 'var(--color-primary)',
+            color: 'var(--color-on-primary)',
+            border: '1px solid transparent',
+            borderRadius: 'var(--radius-md)',
+            fontSize: 'var(--type-body-sm)',
+            fontWeight: 500,
+            lineHeight: 1,
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.backgroundColor = 'var(--color-primary-active)'
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.backgroundColor = 'var(--color-primary)'
+          }}
           title="Create new refcheck"
         >
-          <span
-            className="w-6 h-6 rounded-full font-medium flex items-center justify-center flex-shrink-0"
-            style={{ backgroundColor: 'var(--color-accent)', color: '#ffffff' }}
+          {/* Line plus icon */}
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            className="w-4 h-4"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={1.5}
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="w-3.5 h-3.5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2.5}
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-          </span>
-          <span 
-            className="text-sm font-medium"
-            style={{ color: 'var(--color-text-primary)' }}
-          >
-            New Refcheck
-          </span>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14m7-7H5" />
+          </svg>
+          <span>New refcheck</span>
         </button>
       </div>
 
-      {/* History Section - scrollable */}
+      {/* History Section — scrollable */}
       <div className="flex-1 flex flex-col overflow-hidden min-h-0">
-        <div className="px-4 py-3">
-          <h2 
-            className="text-xs font-semibold uppercase tracking-wide"
-            style={{ color: 'var(--color-text-muted)' }}
+        <div
+          style={{
+            padding: 'var(--space-md) var(--space-base) var(--space-xs)',
+          }}
+        >
+          <h2
+            className="editorial-caption-upper"
+            style={{ color: 'var(--color-muted)', margin: 0 }}
           >
             History
           </h2>
@@ -131,21 +173,43 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
         <HistoryList />
       </div>
 
-      {/* Settings button */}
-      <div className="flex-shrink-0 px-3 py-2">
+      {/* Footer — settings + theme indicator + version + github */}
+      <div
+        className="flex-shrink-0"
+        style={{
+          padding: 'var(--space-sm) var(--space-base)',
+          borderTop: '1px solid var(--color-hairline)',
+        }}
+      >
+        {/* Settings row */}
         <button
           onClick={toggleSettings}
-          className="flex items-center gap-2 w-full px-3 py-2 rounded-md text-sm transition-colors cursor-pointer hover:bg-[var(--color-bg-tertiary)]"
-          style={{ color: 'var(--color-text-secondary)' }}
+          className="flex items-center w-full transition-colors cursor-pointer"
+          style={{
+            gap: 'var(--space-xs)',
+            padding: 'var(--space-xs) var(--space-sm)',
+            borderRadius: 'var(--radius-sm)',
+            backgroundColor: 'transparent',
+            color: 'var(--color-body)',
+            fontSize: 'var(--type-body-sm)',
+            border: 'none',
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.backgroundColor = 'var(--color-hairline-soft)'
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.backgroundColor = 'transparent'
+          }}
           title="Settings"
         >
+          {/* Line settings icon (gear, 1.5px stroke) */}
           <svg
             xmlns="http://www.w3.org/2000/svg"
             className="w-4 h-4"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
-            strokeWidth={2}
+            strokeWidth={1.5}
           >
             <path
               strokeLinecap="round"
@@ -156,6 +220,53 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
           </svg>
           <span>Settings</span>
         </button>
+
+        {/* Meta row — version + github */}
+        <div
+          className="flex items-center justify-between"
+          style={{
+            padding: 'var(--space-xs) var(--space-sm) 0',
+            color: 'var(--color-muted)',
+          }}
+        >
+          <span
+            className="mono"
+            style={{ fontSize: 'var(--type-caption)' }}
+          >
+            v{APP_VERSION}
+          </span>
+          <a
+            href={GITHUB_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="transition-colors"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              color: 'var(--color-muted)',
+              textDecoration: 'none',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.color = 'var(--color-ink)'
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.color = 'var(--color-muted)'
+            }}
+            title="View on GitHub"
+            aria-label="View on GitHub"
+          >
+            {/* Line GitHub icon (mark, 1.5px stroke equivalent) */}
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              className="w-4 h-4"
+              fill="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.18 1.18a11 11 0 015.79 0c2.21-1.49 3.18-1.18 3.18-1.18.62 1.58.23 2.75.11 3.04.73.81 1.18 1.84 1.18 3.1 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56C20.21 21.39 23.5 17.08 23.5 12 23.5 5.65 18.35.5 12 .5z" />
+            </svg>
+          </a>
+        </div>
       </div>
     </>
   )
@@ -163,14 +274,15 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
   return (
     <>
       {/* Desktop sidebar */}
-      <aside 
+      <aside
         ref={sidebarRef}
         className="sidebar-desktop flex flex-col h-full relative"
-        style={{ 
+        style={{
           width: `${width}px`,
           minWidth: `${MIN_WIDTH}px`,
           maxWidth: `${MAX_WIDTH}px`,
-          backgroundColor: 'var(--color-bg-secondary)',
+          backgroundColor: 'var(--sidebar-bg)',
+          borderRight: '1px solid var(--color-hairline)',
         }}
       >
         {sidebarContent}
@@ -178,9 +290,9 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
         {/* Resize handle (desktop only) */}
         <div
           onMouseDown={startResizing}
-          className="absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-blue-500 transition-colors"
+          className="absolute top-0 right-0 w-1 h-full cursor-col-resize transition-colors"
           style={{
-            backgroundColor: isResizing ? 'var(--color-accent)' : 'transparent',
+            backgroundColor: isResizing ? 'var(--color-primary)' : 'transparent',
           }}
         />
       </aside>
@@ -188,15 +300,19 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
       {/* Mobile drawer overlay */}
       {mobileOpen && (
         <div
-          className="sidebar-backdrop fixed inset-0 z-40 bg-black/40"
+          className="sidebar-backdrop fixed inset-0 z-40"
           onClick={onMobileClose}
-          style={{ display: 'block' }}
+          style={{
+            display: 'block',
+            backgroundColor: 'rgba(38, 37, 30, 0.55)',
+          }}
         />
       )}
       <aside
         className="sidebar-drawer fixed inset-y-0 left-0 z-50 flex flex-col w-72"
         style={{
-          backgroundColor: 'var(--color-bg-secondary)',
+          backgroundColor: 'var(--sidebar-bg)',
+          borderRight: '1px solid var(--color-hairline)',
           transform: mobileOpen ? 'translateX(0)' : 'translateX(-100%)',
           display: 'none', // hidden on desktop; overridden below
         }}
