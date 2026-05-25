@@ -74,7 +74,7 @@ def format_three_line_mismatch(mismatch_type: str, left: str, right: str) -> str
 
     Example:
     Title mismatch:
-           cited:  'Cited Title'
+           cited:       'Cited Title'
            source says: 'Correct Title'
 
     Args:
@@ -92,7 +92,7 @@ def format_three_line_mismatch(mismatch_type: str, left: str, right: str) -> str
     # Use fixed indentation for labels, keeping detail column aligned
     label_indent = "       "  # 7 spaces to indent labels
     
-    return f"{mismatch_type}\n{label_indent}cited:  {left}\n{label_indent}source says: {right}"
+    return f"{mismatch_type}\n{label_indent}cited:       {left}\n{label_indent}source says: {right}"
 
 
 def format_title_mismatch(cited_title: str, verified_title: str) -> str:

@@ -1256,7 +1256,7 @@ def _compare_reference_with_ss_data(checker: Any, reference: Dict[str, Any], pap
         if similarity < 0.8:
             errors.append({
                 'error_type': 'title',
-                'error_details': f"Title mismatch:\n       cited:  {reference.get('title', '')}\n       source says: {paper_data.get('title', '')}",
+                'error_details': f"Title mismatch:\n       cited:       {reference.get('title', '')}\n       source says: {paper_data.get('title', '')}",
                 'ref_title_correct': paper_data.get('title', ''),
             })
 
@@ -1291,7 +1291,7 @@ def _compare_reference_with_ss_data(checker: Any, reference: Dict[str, Any], pap
         if actual_venue_lower and actual_venue_lower not in ('arxiv', 'arxiv.org', 'preprint', '') and not actual_venue_lower.startswith('arxiv'):
             errors.append({
                 'warning_type': 'venue',
-                'warning_details': f"Paper was published at venue but cited as arXiv preprint:\n       cited:  arXiv\n       source says: {actual_venue}",
+                'warning_details': f"Paper was published at venue but cited as arXiv preprint:\n       cited:       arXiv\n       source says: {actual_venue}",
                 'ref_venue_correct': actual_venue,
             })
 
