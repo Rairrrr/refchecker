@@ -826,12 +826,40 @@ class NonArxivReferenceChecker:
                     normalize_text(cleaned_title),
                     normalize_text(match_title),
                 )
-                if match_score >= SIMILARITY_THRESHOLD:
+                # Pipe through identity resolver — title score alone trusts
+                # poisoned S2 metadata. The /paper/search/match endpoint is
+                # particularly vulnerable because it returns a single top
+                # title hit; e.g. for "Generative Adversarial Nets" it
+                # returns paper c68796f833... whose title field is a near-
+                # exact match but whose actual authors are Yoon 2018.
+                # See core/identity_resolver.py for full rationale.
+                from refchecker.core.identity_resolver import is_acceptable_candidate
+                cited_for_resolver = {
+                    'title': cleaned_title,
+                    'year': year,
+                    'authors': authors or [],
+                    'doi': doi,
+                    'arxiv_id': arxiv_id,
+                }
+                decision = is_acceptable_candidate(
+                    cited_for_resolver, match_result, base_score=match_score,
+                )
+                if decision.accepted:
                     paper_data = match_result
                     found_title = match_title
-                    logger.debug(f"Found paper by title match with similarity {match_score:.2f}: {cleaned_title}")
+                    logger.debug(
+                        f"Found paper by title match (resolver accepted, "
+                        f"score={match_score:.2f}): {cleaned_title}"
+                    )
                 else:
-                    logger.debug(f"Title match returned low-score result ({match_score:.2f}), skipping search")
+                    logger.debug(
+                        f"Title match rejected by identity resolver — "
+                        f"{'; '.join(decision.reasons)}"
+                    )
+                    # Drop match_result so the relevance-search fallback below
+                    # runs (it goes through find_best_match which also applies
+                    # the identity resolver to each candidate).
+                    match_result = None
 
             # Fall back to relevance search ONLY if match endpoint returned nothing
             if not paper_data and not match_result:

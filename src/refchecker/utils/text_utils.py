@@ -5541,11 +5541,36 @@ def find_best_match(search_results, cleaned_title, year=None, authors=None):
     
     # Sort by score (descending), then by title for stable ordering when scores are equal
     scored_results.sort(key=lambda x: (-x[0], x[1].get('title', '')))
-    
-    if scored_results:
-        best_score, best_match = scored_results[0]
-        return best_match, best_score
-    
+
+    # Identity-resolution layer: iterate sorted candidates and return the
+    # first one that passes deterministic acceptance rules. Top-1 by raw
+    # title score is NOT trusted on its own — Semantic Scholar (and other
+    # DBs) occasionally have poisoned metadata where a paper's title field
+    # was misrecorded as a famous unrelated title (e.g. paper c68796f833...
+    # has title "GENERATIVE ADVERSARIAL NETS" but is actually Yoon 2018,
+    # which would shadow the real Goodfellow GAN if accepted).
+    #
+    # Rejection here means "this candidate isn't the cited paper, try the
+    # next one" — it does NOT mean the citation is fabricated. That's a
+    # downstream decision made only when no candidate from any source
+    # passes acceptance.
+    from refchecker.core.identity_resolver import is_acceptable_candidate
+    cited_ref = {
+        'title': cleaned_title,
+        'year': year,
+        'authors': authors or [],
+    }
+    for score, candidate in scored_results:
+        decision = is_acceptable_candidate(cited_ref, candidate, base_score=score)
+        if decision.accepted:
+            return candidate, decision.score
+        logger.debug(
+            "find_best_match: rejected candidate '%s' (score=%.2f) — %s",
+            (candidate.get('title') or candidate.get('display_name') or '')[:60],
+            score,
+            '; '.join(decision.reasons),
+        )
+
     return None, 0
 
 
