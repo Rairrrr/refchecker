@@ -124,38 +124,67 @@ class DBLPReferenceChecker:
             logger.debug(f'DBLP: no results for "{search_title}"')
             return None, [], None
 
-        # Find best matching hit
-        best_hit = None
-        best_score = 0.0
-
+        # Score every hit and let the identity resolver pick the best one.
+        # The resolver enforces the same hard-reject rules across all
+        # checkers (see core/identity_resolver.py), replacing the bespoke
+        # title-floor + last-name-overlap check we used to have here.
+        ref_authors = reference.get('authors', [])
+        scored_candidates: List[Tuple[float, Dict[str, Any]]] = []
         for hit in hits:
             info = hit.get('info', {})
             hit_title = info.get('title', '')
             sim = _title_similarity(title, hit_title)
-            if sim > best_score:
-                best_score = sim
-                best_hit = info
 
-        if best_score < 0.85 or best_hit is None:
-            logger.debug(f'DBLP: best match score {best_score:.2f} below threshold for "{title}"')
+            # Pre-extract author names so the resolver can apply Rule 2.
+            authors_field = info.get('authors') or {}
+            if not isinstance(authors_field, dict):
+                authors_field = {}
+            hit_authors_data = authors_field.get('author', [])
+            if isinstance(hit_authors_data, dict):
+                hit_authors_data = [hit_authors_data]
+            hit_author_names = [a.get('text', '') if isinstance(a, dict) else str(a)
+                                for a in hit_authors_data]
+            # The resolver looks for 'authors' as a list of strings/dicts.
+            candidate = dict(info)
+            candidate['title'] = hit_title
+            candidate['authors'] = hit_author_names
+            # DBLP's 'year' is a string — coerce so Rule 4 year-proximity works.
+            year_str = info.get('year')
+            try:
+                candidate['year'] = int(year_str) if year_str else None
+            except (TypeError, ValueError):
+                candidate['year'] = None
+            scored_candidates.append((sim, candidate))
+
+        from refchecker.core.identity_resolver import IdentityResolver
+        resolver = IdentityResolver()
+        cited_for_resolver = {
+            'title': title,
+            'year': reference.get('year'),
+            'authors': ref_authors,
+            'venue': reference.get('venue') or reference.get('journal'),
+        }
+        resolved = resolver.resolve(cited_for_resolver, scored_candidates)
+        if resolved is None:
+            logger.debug(
+                f'DBLP: no candidate passed identity resolver for "{title}"'
+            )
             return None, [], None
 
-        # Validate author overlap to avoid false-positive title matches
-        ref_authors = reference.get('authors', [])
-        hit_authors_data = best_hit.get('authors', {}).get('author', [])
-        if isinstance(hit_authors_data, dict):
-            hit_authors_data = [hit_authors_data]
-        hit_author_names = [a.get('text', '') if isinstance(a, dict) else str(a)
-                            for a in hit_authors_data]
+        best_hit, decision = resolved
+        best_score = decision.score
+        # DBLP's secondary precision floor — keep alongside the resolver so a
+        # weakly-similar accept (e.g. title floor 0.70) still requires DBLP-
+        # grade word overlap before reporting a verified match.
+        if best_score < 0.85:
+            logger.debug(
+                f'DBLP: resolver accepted but score {best_score:.2f} below '
+                f'DBLP precision floor for "{title}"'
+            )
+            return None, [], None
 
-        if ref_authors and hit_author_names:
-            ref_last_names = {a.split()[-1].lower() for a in ref_authors if a.strip()}
-            hit_last_names = {a.split()[-1].lower() for a in hit_author_names if a.strip()}
-            if ref_last_names and hit_last_names:
-                overlap = ref_last_names & hit_last_names
-                if not overlap:
-                    logger.debug(f'DBLP: title matched but no author overlap — likely different paper')
-                    return None, [], None
+        # Pull the author names back out for downstream construction.
+        hit_author_names = best_hit.get('authors', []) or []
 
         # Build verified_data in the standard format
         hit_url = best_hit.get('url', '')

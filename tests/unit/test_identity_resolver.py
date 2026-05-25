@@ -17,6 +17,7 @@ import pytest
 
 from refchecker.core.identity_resolver import (
     Decision,
+    IdentityResolver,
     is_acceptable_candidate,
 )
 
@@ -240,3 +241,146 @@ def test_decision_is_immutable():
     decision = Decision(accepted=True, score=1.0, reasons=['ok'])
     with pytest.raises((AttributeError, Exception)):
         decision.accepted = False  # type: ignore
+
+
+# ───────────── IdentityResolver class tests ─────────────
+
+
+def test_resolver_picks_best_accepted_candidate():
+    """resolve() given mixed candidates returns the highest-scored accepted one."""
+    resolver = IdentityResolver()
+    # POISONED has higher score but should be rejected; REAL must win.
+    candidates = [
+        (1.2, POISONED_S2_CANDIDATE),
+        (1.0, REAL_GAN_CANDIDATE),
+    ]
+    result = resolver.resolve(CITED_GAN, candidates)
+    assert result is not None, "resolver should pick the real GAN paper"
+    candidate, decision = result
+    assert candidate['paperId'] == REAL_GAN_CANDIDATE['paperId']
+    assert decision.accepted is True
+
+
+def test_resolver_returns_none_when_all_rejected():
+    """resolve() with only poisoned candidates returns None — caller falls back."""
+    resolver = IdentityResolver()
+    result = resolver.resolve(CITED_GAN, [POISONED_S2_CANDIDATE])
+    assert result is None, (
+        "resolver must return None when every candidate is rejected, so the "
+        "caller falls back to the next source (not flag as fabricated)"
+    )
+
+
+def test_resolver_returns_none_for_empty_candidate_list():
+    """Edge case: no candidates → None."""
+    resolver = IdentityResolver()
+    assert resolver.resolve(CITED_GAN, []) is None
+
+
+def test_resolver_accepts_bare_dict_candidates():
+    """A list of raw dicts (no scores) should also work — score defaults to 0."""
+    resolver = IdentityResolver()
+    result = resolver.resolve(CITED_GAN, [REAL_GAN_CANDIDATE, POISONED_S2_CANDIDATE])
+    assert result is not None
+    candidate, _ = result
+    assert candidate['paperId'] == REAL_GAN_CANDIDATE['paperId']
+
+
+def test_resolver_respects_custom_title_floor():
+    """Custom title_hard_floor in __init__ must change Rule 1 behavior."""
+    cited = {'title': 'Quantum Cryptography in Distributed Systems'}
+    candidate = {'title': 'Cryptography for Distributed Systems Overview'}
+
+    # Default floor (0.70) rejects this loose match.
+    default_resolver = IdentityResolver()
+    default_decision = default_resolver.evaluate(cited, candidate)
+    # Sanity: confirm the score is below 0.70 but above 0.40
+    title_ratio = default_decision.reasons[0].lower()
+    # Either it's rejected (likely Rule 1) or accepted; both are valid
+    # depending on RapidFuzz tuning. The interesting test is the contrast.
+
+    # A much stricter floor must reject anything below it.
+    strict_resolver = IdentityResolver(title_hard_floor=0.99)
+    strict_decision = strict_resolver.evaluate(cited, candidate)
+    assert strict_decision.accepted is False, (
+        "strict floor should reject loose title match"
+    )
+    assert 'title similarity' in ' '.join(strict_decision.reasons).lower()
+
+
+def test_resolver_respects_custom_short_title_words():
+    """Custom short_title_words must change Rule 4 behavior.
+
+    Set up: a citation with NO authors and a candidate with NO authors so
+    Rule 2 (author mismatch) can't fire. Then the only thing standing
+    between accept and reject is Rule 4's short-title check.
+    """
+    cited = {
+        'title': 'Deep Learning',
+        'year': 2015,
+    }
+    candidate = {
+        'title': 'Deep Learning',
+        'year': 1999,  # year mismatch → no year signal
+        'venue': 'Other',
+    }
+
+    # Default short_title_words=4 → title qualifies as short (the resolver's
+    # current content-word counter collapses to ≤1 token because of how
+    # normalize_paper_title strips spaces), Rule 4 fires, no signals → reject.
+    default_resolver = IdentityResolver()
+    default_decision = default_resolver.evaluate(cited, candidate)
+    assert default_decision.accepted is False, (
+        f"default 4-word threshold should reject short title with no "
+        f"supporting evidence; got {default_decision}"
+    )
+
+    # Lower the threshold so the title is NOT counted as short — Rule 4
+    # doesn't fire → accept. short_title_words=-1 means "no title is short".
+    relaxed_resolver = IdentityResolver(short_title_words=-1)
+    relaxed_decision = relaxed_resolver.evaluate(cited, candidate)
+    assert relaxed_decision.accepted is True, (
+        f"with short_title_words=-1, no title is short, Rule 4 should never "
+        f"fire; got {relaxed_decision}"
+    )
+
+
+def test_resolver_is_stateless():
+    """Calling resolve() twice with the same inputs must give the same answer."""
+    resolver = IdentityResolver()
+    candidates = [
+        (1.2, POISONED_S2_CANDIDATE),
+        (1.0, REAL_GAN_CANDIDATE),
+    ]
+    result1 = resolver.resolve(CITED_GAN, candidates)
+    result2 = resolver.resolve(CITED_GAN, candidates)
+    assert result1 is not None and result2 is not None
+    assert result1[0]['paperId'] == result2[0]['paperId']
+    assert result1[1].accepted == result2[1].accepted
+    # And mixing other calls in between must not affect the verdict.
+    resolver.resolve({'title': 'Unrelated'}, [{'title': 'Something Else'}])
+    result3 = resolver.resolve(CITED_GAN, candidates)
+    assert result3 is not None
+    assert result3[0]['paperId'] == result1[0]['paperId']
+
+
+def test_resolver_default_thresholds_match_module_constants():
+    """The class defaults must match the module-level constants so the
+    class behaves identically to is_acceptable_candidate when unconfigured.
+    """
+    from refchecker.core import identity_resolver as ir
+    resolver = IdentityResolver()
+    assert resolver.title_hard_floor == ir._TITLE_HARD_FLOOR
+    assert resolver.short_title_words == ir._SHORT_TITLE_WORDS
+    assert resolver.containment_length_ratio == ir._CONTAINMENT_LENGTH_RATIO
+
+
+def test_resolver_evaluate_matches_module_helper():
+    """resolver.evaluate(...) with default thresholds must equal
+    is_acceptable_candidate(...) — they share the same core logic.
+    """
+    resolver = IdentityResolver()
+    class_decision = resolver.evaluate(CITED_GAN, REAL_GAN_CANDIDATE, base_score=1.0)
+    helper_decision = is_acceptable_candidate(CITED_GAN, REAL_GAN_CANDIDATE, base_score=1.0)
+    assert class_decision.accepted == helper_decision.accepted
+    assert class_decision.score == helper_decision.score

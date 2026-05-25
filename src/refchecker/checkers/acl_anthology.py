@@ -202,28 +202,46 @@ class ACLAnthologyReferenceChecker:
             logger.debug(f'ACL Anthology: no results for "{search_title}"')
             return None, [], None
 
-        # Find best matching result by title similarity
-        best_match: Optional[Dict[str, Any]] = None
-        best_score = 0.0
+        # Score every result and let the identity resolver pick the best
+        # one. The resolver enforces the same hard-reject rules used by all
+        # other checkers (see core/identity_resolver.py), replacing the
+        # bespoke title-floor + last-name-overlap check we used to have.
+        ref_authors = reference.get('authors', [])
+        scored_candidates: List[Tuple[float, Dict[str, Any]]] = []
         for result in results:
             sim = _title_similarity(title, result['title'])
-            if sim > best_score:
-                best_score = sim
-                best_match = result
+            # ACL Anthology results already have title/authors/year/venue as
+            # the resolver expects; no reshaping needed.
+            scored_candidates.append((sim, result))
 
-        if best_score < 0.85 or best_match is None:
-            logger.debug(f'ACL Anthology: best match score {best_score:.2f} below threshold for "{title}"')
+        from refchecker.core.identity_resolver import IdentityResolver
+        resolver = IdentityResolver()
+        cited_for_resolver = {
+            'title': title,
+            'year': reference.get('year'),
+            'authors': ref_authors,
+            'venue': reference.get('venue') or reference.get('journal'),
+        }
+        resolved = resolver.resolve(cited_for_resolver, scored_candidates)
+        if resolved is None:
+            logger.debug(
+                f'ACL Anthology: no candidate passed identity resolver for "{title}"'
+            )
             return None, [], None
 
-        # Validate author overlap to avoid false-positive title matches
-        ref_authors = reference.get('authors', [])
-        hit_author_names: List[str] = best_match.get('authors', [])
-        if ref_authors and hit_author_names:
-            ref_last_names = {a.split()[-1].lower() for a in ref_authors if a.strip()}
-            hit_last_names = {a.split()[-1].lower() for a in hit_author_names if a.strip()}
-            if ref_last_names and hit_last_names and not (ref_last_names & hit_last_names):
-                logger.debug(f'ACL Anthology: title matched but no author overlap — likely different paper')
-                return None, [], None
+        best_match, decision = resolved
+        best_score = decision.score
+        # Secondary precision floor — keep alongside the resolver so an ACL
+        # match below 0.85 title-overlap still gets dropped even if the
+        # resolver's softer 0.70 floor lets it through.
+        if best_score < 0.85:
+            logger.debug(
+                f'ACL Anthology: resolver accepted but score {best_score:.2f} '
+                f'below precision floor for "{title}"'
+            )
+            return None, [], None
+
+        hit_author_names: List[str] = best_match.get('authors', []) or []
 
         hit_url = best_match.get('url', '')
         hit_year = best_match.get('year')

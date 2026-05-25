@@ -363,11 +363,35 @@ class OpenAlexReferenceChecker:
             
             if search_results:
                 best_match, best_score = find_best_match(search_results, cleaned_title, year, authors)
-                
-                # Use match if score is good enough
+
+                # find_best_match already runs the identity resolver on each
+                # candidate, but we re-run an explicit check here to make the
+                # acceptance decision auditable and to guard against future
+                # changes to find_best_match's contract.
                 if best_match and best_score >= SIMILARITY_THRESHOLD:
-                    work_data = best_match
-                    logger.debug(f"Found work by title in OpenAlex with score {best_score:.2f}: {cleaned_title}")
+                    from refchecker.core.identity_resolver import IdentityResolver
+                    resolver = IdentityResolver()
+                    cited_for_resolver = {
+                        'title': cleaned_title,
+                        'year': year,
+                        'authors': authors or [],
+                        'doi': doi,
+                    }
+                    decision = resolver.evaluate(
+                        cited_for_resolver, best_match, base_score=best_score,
+                    )
+                    if decision.accepted:
+                        work_data = best_match
+                        logger.debug(
+                            f"Found work by title in OpenAlex "
+                            f"(resolver accepted, score={best_score:.2f}): "
+                            f"{cleaned_title}"
+                        )
+                    else:
+                        logger.debug(
+                            f"OpenAlex title match rejected by identity "
+                            f"resolver — {'; '.join(decision.reasons)}"
+                        )
                 else:
                     logger.debug(f"No good title match found in OpenAlex (best score: {best_score:.2f})")
             else:

@@ -14,13 +14,27 @@ Rejection semantics (critical):
   downstream decision made only when *no* candidate from *any* source
   passes acceptance.
 
-Currently exposes ``is_acceptable_candidate``. Step 2 will extend this
-module to a full resolver class that orchestrates candidate collection
-across providers.
+Rule precedence (intentional):
+- Rules are evaluated top-to-bottom; the first rule that triggers ends
+  the decision. Rule 2 (first-author mismatch + 0 author overlap) fires
+  BEFORE Rule 4 (short-title supporting evidence). This means venue / year
+  alone CANNOT rescue a candidate whose first author is completely
+  different from the cited one. Rationale: short-title coincidences with
+  venue or year (e.g. "GAN" at NIPS 2014) are common in academic data
+  and would otherwise produce more false accepts than false rejects.
+  Rule 4's escape clauses (matching year / venue) only apply when at
+  least one cited author overlaps the candidate's author list.
+
+Public surface:
+- ``is_acceptable_candidate``  — module-level helper (kept for backward
+  compatibility; other modules import this directly).
+- ``IdentityResolver``         — class-based orchestrator that picks the
+  best accepted candidate from a list. Use this when you have multiple
+  candidates to choose from; use the helper when you already have one.
 """
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 
 @dataclass(frozen=True)
@@ -38,7 +52,9 @@ class Decision:
     reasons: List[str]
 
 
-# Tunable thresholds — change via regression tests, not by intuition.
+# Default tunable thresholds — change via regression tests, not by intuition.
+# Exposed as module constants so callers can read the default; the
+# ``IdentityResolver`` class accepts overrides for these values.
 _TITLE_HARD_FLOOR = 0.70  # Below this RapidFuzz ratio, not the same paper.
 _SHORT_TITLE_WORDS = 4  # ≤ 4 content words = "short title" needing extra evidence.
 _CONTAINMENT_LENGTH_RATIO = 1.5  # Candidate must be ≤ 1.5× cited length to escape Rule 3.
@@ -124,33 +140,20 @@ def _title_ratio(cited_title: str, candidate_title: str) -> float:
     return calculate_title_similarity(cited_title or '', candidate_title or '')
 
 
-# ─────────────── Main entry point ───────────────
+# ─────────────── Core decision function ───────────────
 
 
-def is_acceptable_candidate(
+def _evaluate_candidate(
     cited_ref: Dict[str, Any],
     candidate: Dict[str, Any],
-    base_score: float = 0.0,
+    base_score: float,
+    title_hard_floor: float,
+    short_title_words: int,
+    containment_length_ratio: float,
 ) -> Decision:
-    """Decide whether ``candidate`` represents the paper described by ``cited_ref``.
-
-    Pre-check: identical DOI or arXiv ID is a definitive accept (short-circuit).
-
-    Otherwise applies four hard-reject rules from Codex's Step 1.5 plan:
-
-      Rule 1  — Title similarity below ``_TITLE_HARD_FLOOR`` → reject.
-      Rule 2  — Both sides have a named first author, they don't match,
-                and overall author overlap is 0 → reject.
-      Rule 3  — Cited title is a strict substring of candidate title AND
-                candidate is > 1.5× longer → reject UNLESS DOI/arXiv ID
-                matches or the first author strongly matches.
-      Rule 4  — Short cited title (≤ 4 content words) must have at least
-                one supporting signal: first-author match, year-within-1,
-                or venue overlap → reject otherwise.
-
-    Returns:
-        Decision(accepted, score, reasons). ``reasons`` always contains
-        at least one entry explaining the verdict.
+    """Core acceptance logic (used by both the module-level helper and the
+    ``IdentityResolver`` class). Thresholds are passed in explicitly so the
+    class can override them without mutating module state.
     """
     from refchecker.utils.text_utils import enhanced_name_match
 
@@ -190,10 +193,10 @@ def is_acceptable_candidate(
     )
 
     # ── Rule 1: title similarity hard floor ──
-    if title_ratio < _TITLE_HARD_FLOOR:
+    if title_ratio < title_hard_floor:
         reasons.append(
             f'reject (rule 1): title similarity {title_ratio:.2f} < '
-            f'floor {_TITLE_HARD_FLOOR:.2f}'
+            f'floor {title_hard_floor:.2f}'
         )
         return Decision(False, base_score, reasons)
 
@@ -215,7 +218,7 @@ def is_acceptable_candidate(
         and cand_norm
         and cited_norm != cand_norm
         and cited_norm in cand_norm
-        and len(cand_norm) > _CONTAINMENT_LENGTH_RATIO * len(cited_norm)
+        and len(cand_norm) > containment_length_ratio * len(cited_norm)
     ):
         # Escape clause: strong first-author match OR DOI/arXiv match (handled
         # earlier as short-circuit; if we get here, no strong-ID match exists).
@@ -230,7 +233,7 @@ def is_acceptable_candidate(
 
     # ── Rule 4: short title needs supporting evidence ──
     word_count = len(_content_words(cited_title))
-    if word_count <= _SHORT_TITLE_WORDS:
+    if word_count <= short_title_words:
         signals: List[str] = []
         if first_author_matches:
             signals.append('first-author')
@@ -266,3 +269,175 @@ def is_acceptable_candidate(
         f'content_words={word_count}'
     )
     return Decision(True, base_score, reasons)
+
+
+# ─────────────── Module-level helper (backward compatible) ───────────────
+
+
+def is_acceptable_candidate(
+    cited_ref: Dict[str, Any],
+    candidate: Dict[str, Any],
+    base_score: float = 0.0,
+) -> Decision:
+    """Decide whether ``candidate`` represents the paper described by ``cited_ref``.
+
+    Pre-check: identical DOI or arXiv ID is a definitive accept (short-circuit).
+
+    Otherwise applies four hard-reject rules from Codex's Step 1.5 plan:
+
+      Rule 1  — Title similarity below ``_TITLE_HARD_FLOOR`` → reject.
+      Rule 2  — Both sides have a named first author, they don't match,
+                and overall author overlap is 0 → reject.
+      Rule 3  — Cited title is a strict substring of candidate title AND
+                candidate is > 1.5× longer → reject UNLESS DOI/arXiv ID
+                matches or the first author strongly matches.
+      Rule 4  — Short cited title (≤ 4 content words) must have at least
+                one supporting signal: first-author match, year-within-1,
+                or venue overlap → reject otherwise.
+
+    This is the stable, backward-compatible entry point. Existing callers
+    that already have a single candidate should keep using it. New callers
+    that need to pick among several candidates should prefer the
+    ``IdentityResolver`` class instead.
+
+    Returns:
+        Decision(accepted, score, reasons). ``reasons`` always contains
+        at least one entry explaining the verdict.
+    """
+    return _evaluate_candidate(
+        cited_ref,
+        candidate,
+        base_score=base_score,
+        title_hard_floor=_TITLE_HARD_FLOOR,
+        short_title_words=_SHORT_TITLE_WORDS,
+        containment_length_ratio=_CONTAINMENT_LENGTH_RATIO,
+    )
+
+
+# ─────────────── Class-based orchestrator ───────────────
+
+
+# A candidate may arrive as:
+#   - a raw dict (the resolver will use ``base_score=0.0``), OR
+#   - a (score, dict) tuple from upstream scoring (e.g. find_best_match).
+# Both shapes are accepted by ``IdentityResolver.resolve`` to keep the API
+# friction-free for the various checkers that already compute their own
+# similarity scores.
+CandidateInput = Union[Dict[str, Any], Tuple[float, Dict[str, Any]]]
+
+
+class IdentityResolver:
+    """Stateless orchestrator that picks the best accepted candidate.
+
+    Wraps ``_evaluate_candidate`` with multi-candidate logic: given a
+    list of candidates (in any order), it evaluates each one against the
+    same acceptance rules and returns the first accepted candidate when
+    sorted by score (descending).
+
+    Configuration is set once at construction time and never mutated;
+    calling ``resolve`` repeatedly on the same instance must always give
+    the same answer for the same inputs (statelessness contract — see
+    ``tests/unit/test_identity_resolver.py``).
+
+    Args:
+        title_hard_floor:        Override for ``_TITLE_HARD_FLOOR``.
+        short_title_words:       Override for ``_SHORT_TITLE_WORDS``.
+        containment_length_ratio: Override for ``_CONTAINMENT_LENGTH_RATIO``.
+
+    All defaults match the module-level constants so the class behaves
+    identically to ``is_acceptable_candidate`` when no overrides are
+    passed in.
+    """
+
+    def __init__(
+        self,
+        title_hard_floor: float = _TITLE_HARD_FLOOR,
+        short_title_words: int = _SHORT_TITLE_WORDS,
+        containment_length_ratio: float = _CONTAINMENT_LENGTH_RATIO,
+    ) -> None:
+        self.title_hard_floor = title_hard_floor
+        self.short_title_words = short_title_words
+        self.containment_length_ratio = containment_length_ratio
+
+    def evaluate(
+        self,
+        cited_ref: Dict[str, Any],
+        candidate: Dict[str, Any],
+        base_score: float = 0.0,
+    ) -> Decision:
+        """Evaluate a single candidate using this resolver's thresholds.
+
+        Equivalent to ``is_acceptable_candidate`` but with class-configured
+        thresholds applied. Useful when a caller already picked the
+        candidate and only needs a yes/no decision.
+        """
+        return _evaluate_candidate(
+            cited_ref,
+            candidate,
+            base_score=base_score,
+            title_hard_floor=self.title_hard_floor,
+            short_title_words=self.short_title_words,
+            containment_length_ratio=self.containment_length_ratio,
+        )
+
+    def resolve(
+        self,
+        cited_ref: Dict[str, Any],
+        candidates: Sequence[CandidateInput],
+    ) -> Optional[Tuple[Dict[str, Any], Decision]]:
+        """Pick the best accepted candidate from a list.
+
+        Iterates the candidates sorted by score (descending — pre-scored
+        tuples use their score; bare dicts default to 0.0) and returns
+        the first one that passes the acceptance rules along with its
+        decision. Returns ``None`` if no candidate is acceptable, which
+        the caller should treat as "this source has nothing to offer —
+        try the next checker", NOT as "the citation is fabricated".
+
+        Args:
+            cited_ref:  The cited reference dict (must contain at least
+                        ``title``; may also contain ``authors``, ``year``,
+                        ``venue``, ``doi``, ``arxiv_id``).
+            candidates: Either a list of candidate dicts, or a list of
+                        ``(score, candidate_dict)`` tuples from upstream
+                        scoring. The two shapes can be mixed in the same
+                        list — bare dicts are treated as score=0.0.
+
+        Returns:
+            ``(candidate_dict, decision)`` for the best accepted
+            candidate, or ``None`` if every candidate was rejected.
+        """
+        if not candidates:
+            return None
+
+        # Normalize to ``(score, candidate)`` pairs.
+        scored: List[Tuple[float, Dict[str, Any]]] = []
+        for entry in candidates:
+            if isinstance(entry, tuple) and len(entry) == 2:
+                score, candidate = entry
+                try:
+                    score_f = float(score)
+                except (TypeError, ValueError):
+                    score_f = 0.0
+                scored.append((score_f, candidate))
+            elif isinstance(entry, dict):
+                scored.append((0.0, entry))
+            # Silently skip malformed entries — we don't want a single
+            # bad row from an upstream API to derail the whole resolve.
+
+        if not scored:
+            return None
+
+        # Highest score first; stable secondary sort by title so equal-score
+        # ties resolve deterministically (matches find_best_match's contract).
+        scored.sort(key=lambda x: (-x[0], (x[1].get('title') or x[1].get('display_name') or '')))
+
+        for score, candidate in scored:
+            decision = self.evaluate(cited_ref, candidate, base_score=score)
+            if decision.accepted:
+                # Carry the input score through unchanged in the returned
+                # decision (the helper may have bumped it for strong-ID
+                # matches; preserve that behavior).
+                return candidate, decision
+
+        return None

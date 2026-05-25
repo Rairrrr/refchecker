@@ -467,62 +467,85 @@ class LocalNonArxivReferenceChecker:
     def find_best_match(self, title: str, authors: List[str], year: Optional[int] = None) -> Optional[Dict[str, Any]]:
         """
         Find the best matching paper in the local database
-        
+
         Args:
             title: Paper title
             authors: List of author names
             year: Publication year (optional)
-            
+
         Returns:
             Best matching paper data dictionary or None if not found
         """
         logger.debug(f"{self._log_prefix}: Finding best match for title: '{title}', authors: {authors}, year: {year}")
-        
+
         # Search by title
         title_results = self.search_papers_by_title(title, year)
-        
+
         logger.debug(f"{self._log_prefix}: Title search returned {len(title_results)} results")
-        
+
         if title_results:
-            # Find the best match by title similarity with stable sorting
+            # Score each candidate, then let the identity resolver pick the
+            # best one that passes the centralized hard-reject rules
+            # (see core/identity_resolver.py). Local-DB results have the
+            # same poisoning risk as the live API since they're seeded from
+            # the same source.
             scored_results = []
-            
             for result in title_results:
                 result_title = result.get('title', '')
-                
-                # Calculate similarity score using utility function
                 score = calculate_title_similarity(title, result_title)
-                
-                # Check author match
+
+                # Author / year bonuses preserved from the original ordering
+                # so the resolver sees the same "best first" candidate.
                 if authors and result.get('authors'):
-                    # Compare first author
                     first_author = normalize_author_name(authors[0])
-                    result_first_author = normalize_author_name(result['authors'][0].get('name', ''))
-                    
+                    result_first_author = normalize_author_name(
+                        result['authors'][0].get('name', '')
+                    )
                     if is_name_match(first_author, result_first_author):
                         score += 0.2
-                
-                # Check year match
+
                 if year and result.get('year') == year:
                     score += 0.1
-                
-                logger.debug(f"{self._log_prefix}: Candidate match score {score:.2f} for '{result_title}'")
-                
+
+                logger.debug(
+                    f"{self._log_prefix}: Candidate match score {score:.2f} "
+                    f"for '{result_title}'"
+                )
                 scored_results.append((score, result))
-            
-            # Sort by score (descending), then by title for stable ordering when scores are equal
-            scored_results.sort(key=lambda x: (-x[0], x[1].get('title', '')))
-            
-            if scored_results:
-                best_score, best_match = scored_results[0]
-            
-            # If we found a good match, return it
-            if best_score >= SIMILARITY_THRESHOLD:
-                logger.debug(f"{self._log_prefix}: Found good title match with score {best_score:.2f}")
-                return best_match
-            else:
-                logger.debug(f"{self._log_prefix}: Best title match score {best_score:.2f} below threshold ({SIMILARITY_THRESHOLD})")
-        
+
+            from refchecker.core.identity_resolver import IdentityResolver
+            resolver = IdentityResolver()
+            cited_for_resolver = {
+                'title': title,
+                'year': year,
+                'authors': authors or [],
+            }
+            resolved = resolver.resolve(cited_for_resolver, scored_results)
+            if resolved is None:
+                logger.debug(
+                    f"{self._log_prefix}: No candidate passed identity "
+                    f"resolver (out of {len(scored_results)} title hits)"
+                )
+                return None
+
+            best_match, decision = resolved
+            best_score = decision.score
+            # Keep the legacy SIMILARITY_THRESHOLD as a precision floor on
+            # top of the resolver's identity rules — both must agree.
+            if best_score < SIMILARITY_THRESHOLD:
+                logger.debug(
+                    f"{self._log_prefix}: Resolver accepted but score "
+                    f"{best_score:.2f} below SIMILARITY_THRESHOLD "
+                    f"({SIMILARITY_THRESHOLD})"
+                )
+                return None
+
+            logger.debug(
+                f"{self._log_prefix}: Found good title match with score "
+                f"{best_score:.2f}"
+            )
+            return best_match
+
         logger.debug(f"{self._log_prefix}: No good match found")
         return None
     

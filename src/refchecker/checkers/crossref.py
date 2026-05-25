@@ -390,11 +390,40 @@ class CrossRefReferenceChecker:
             
             if processed_results:
                 best_match, best_score = find_best_match(processed_results, cleaned_title, year, authors)
-                
-                # Use match if score is good enough
+
+                # find_best_match already pipes every candidate through the
+                # identity resolver, so any non-None result has passed
+                # acceptance. We still gate on SIMILARITY_THRESHOLD as a
+                # secondary precision check for CrossRef's looser corpus.
                 if best_match and best_score >= SIMILARITY_THRESHOLD:
-                    work_data = best_match
-                    logger.debug(f"Found work by title in CrossRef with score {best_score:.2f}: {cleaned_title}")
+                    # Belt-and-suspenders identity check — the resolver is
+                    # the sole identity arbiter (see core/identity_resolver.py).
+                    # If find_best_match's internal call accepted but the
+                    # caller wants explicit confirmation, re-run here. The
+                    # cost is negligible (rule evaluation is microseconds).
+                    from refchecker.core.identity_resolver import IdentityResolver
+                    resolver = IdentityResolver()
+                    cited_for_resolver = {
+                        'title': cleaned_title,
+                        'year': year,
+                        'authors': authors or [],
+                        'doi': doi,
+                    }
+                    decision = resolver.evaluate(
+                        cited_for_resolver, best_match, base_score=best_score,
+                    )
+                    if decision.accepted:
+                        work_data = best_match
+                        logger.debug(
+                            f"Found work by title in CrossRef "
+                            f"(resolver accepted, score={best_score:.2f}): "
+                            f"{cleaned_title}"
+                        )
+                    else:
+                        logger.debug(
+                            f"CrossRef title match rejected by identity "
+                            f"resolver — {'; '.join(decision.reasons)}"
+                        )
                 else:
                     logger.debug(f"No good title match found in CrossRef (best score: {best_score:.2f})")
             else:
