@@ -1,5 +1,25 @@
 # RefChecker
 
+> ### 🍴 Fork notice — verification never calls an LLM
+>
+> This is a fork of [markrussinovich/refchecker](https://github.com/markrussinovich/refchecker) tuned for users who came here precisely **because** they don't trust LLM-generated citations. Reasoning: if you trusted the LLM that gave you these references, you wouldn't need a tool to check them.
+>
+> Concretely:
+>
+> - 🚫 **No LLM hallucination verifier** — gated behind `if False:`, never constructs
+> - 🚫 **No LLM-assisted extraction** — BibTeX / GROBID parsing only
+> - 🚫 **`/api/llm-configs/*` returns 410 Gone** — entire CRUD API retired
+> - 🚫 **`use_llm` / `llm_provider` dropped** from every `/api/check` entrypoint by a chokepoint in `run_check()`
+> - ✅ **Honest ❓ 无法核实** when sources disagree, instead of LLM-blessed ✅/❌
+> - ✅ **Chinese-first UI** with Cursor-inspired editorial design
+> - ✅ **WCAG-tuned colour tokens** (5 of 28 design-call exceptions documented)
+>
+> Every verdict comes from a real academic database: Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, arXiv, OpenReview, GitHub (+ experimental Chinese-language OpenAlex/CrossRef filtering — **not** CNKI / 万方 / 维普 / AMiner integration).
+>
+> Upstream-shaped LLM code remains in the repo for merge compatibility but never executes. See [`docs/no-llm-stance.md`](docs/no-llm-stance.md) for the architectural diff and [`docs/dead-code-audit-wrapper.md`](docs/dead-code-audit-wrapper.md) for the inventory of inert code.
+>
+> *The rest of this README is preserved from upstream. Sections describing LLM extraction or hallucination detection behave as documented in upstream but are **inert** in this fork.*
+
 <p align="center">
   <strong>Validate reference accuracy in academic papers.</strong><br>
   Catch citation errors, fabricated references, and metadata mismatches before they reach reviewers.
