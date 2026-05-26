@@ -308,12 +308,25 @@ class NonArxivReferenceChecker:
                 if response.status_code == 429:
                     time.sleep(self.request_delay * (self.backoff_factor ** attempt))
                     continue
+                # Unexpected non-200/non-404/non-429 status (5xx, 403, etc.).
+                # Treat as a retryable API failure so the hybrid checker
+                # distinguishes "throttled" from "genuinely not found"
+                # and triggers Phase 2 retry instead of reporting 无法核实.
+                self._api_failed = True
+                self._failure_reason = "rate_limited_or_timeout"
                 return None
             except requests.exceptions.RequestException:
                 if attempt == 0:
                     time.sleep(0.5)
                     continue
+                # Final-attempt network error — mark API as failed so
+                # callers can distinguish from a clean 404 miss.
+                self._api_failed = True
+                self._failure_reason = "rate_limited_or_timeout"
                 return None
+        # Fell out of the loop after exhausting 429 retries.
+        self._api_failed = True
+        self._failure_reason = "rate_limited_or_timeout"
         return None
 
     def match_paper_by_title(self, title: str) -> Optional[Dict[str, Any]]:
@@ -346,12 +359,24 @@ class NonArxivReferenceChecker:
                 if response.status_code == 429:
                     time.sleep(self.request_delay * (self.backoff_factor ** attempt))
                     continue
+                # Unexpected non-200/non-404/non-400/non-429 status (5xx,
+                # 403, etc.). Treat as a retryable API failure so the
+                # hybrid checker distinguishes "throttled" from
+                # "genuinely not found".
+                self._api_failed = True
+                self._failure_reason = "rate_limited_or_timeout"
                 return None
             except requests.exceptions.RequestException:
                 if attempt == 0:
                     time.sleep(0.5)
                     continue
+                # Final-attempt network error — mark API as failed.
+                self._api_failed = True
+                self._failure_reason = "rate_limited_or_timeout"
                 return None
+        # Fell out of the loop after exhausting 429 retries.
+        self._api_failed = True
+        self._failure_reason = "rate_limited_or_timeout"
         return None
 
     def get_venue_from_paper_data(self, paper_data: Dict[str, Any]) -> Optional[str]:
@@ -800,6 +825,11 @@ class NonArxivReferenceChecker:
                     except requests.RequestException as e:
                         logger.warning(f"Request failed for CorpusID {corpus_id}: {e}")
                         if attempt == self.max_retries - 1:
+                            # Final attempt exhausted on network error —
+                            # mark API failure so the hybrid checker
+                            # distinguishes "throttled" from "not found".
+                            self._api_failed = True
+                            self._failure_reason = "rate_limited_or_timeout"
                             break
                         else:
                             time.sleep(self.request_delay * (self.backoff_factor ** attempt))
@@ -1360,9 +1390,22 @@ class NonArxivReferenceChecker:
             
             logger.debug(f"Successfully retrieved ArXiv paper: {title}")
             return paper_data
-            
+
+        except requests.exceptions.RequestException as e:
+            # Network-level failure (DNS, timeout, 5xx via raise_for_status,
+            # connection reset, etc.). Mark as retryable API failure so the
+            # hybrid checker distinguishes "ArXiv unreachable" from
+            # "paper not in ArXiv".
+            logger.debug(f"ArXiv API network error for {arxiv_id}: {e}")
+            self._api_failed = True
+            self._failure_reason = "arxiv_api_network_error"
+            return None
         except Exception as e:
-            logger.debug(f"Failed to get paper from ArXiv API: {str(e)}")
+            # Parse failure (malformed XML, unexpected schema). NOT retryable
+            # — retrying the same response would parse identically. Leave the
+            # flag alone so callers don't get misled into a Phase 2 retry
+            # that can't succeed.
+            logger.debug(f"Failed to parse ArXiv API response for {arxiv_id}: {e}")
             return None
 
 if __name__ == "__main__":
