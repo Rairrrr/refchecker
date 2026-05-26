@@ -12,11 +12,19 @@ import sys
 import tempfile
 import time
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 from urllib.parse import urlparse
+
+
+# Statuses that are NOT real verification outcomes — they signal that the
+# harness or infrastructure gave up. Excluded from p50/p95/p99 latency stats
+# because including a 60-second harness timeout (or a network-timeout-skipped
+# ref) corrupts the picture of normal-case latency.
+_NON_COMPLETE_STATUSES = {"skipped", "failed", "harness_timeout"}
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -228,7 +236,7 @@ def make_report(
     infrastructure_failure: Optional[str] = None,
     orchestrator_stats: Optional[Dict[str, int]] = None,
 ) -> str:
-    complete_latencies = [r.elapsed_ms for r in results if r.status not in {"skipped", "failed"}]
+    complete_latencies = [r.elapsed_ms for r in results if r.status not in _NON_COMPLETE_STATUSES]
     status_counts = Counter(r.status for r in results)
     sources = source_breakdown(results)
     slowest = sorted(results, key=lambda r: r.elapsed_ms, reverse=True)[:5]
@@ -248,6 +256,7 @@ def make_report(
         f"- Cache state: {metadata['cache_state']}",
         f"- Cache directory: `{metadata['cache_dir']}`",
         f"- Fast-exit heuristic threshold: {metadata['fast_exit_threshold_ms']} ms",
+        f"- Per-ref harness timeout: {metadata.get('per_ref_timeout_seconds', 60.0)} s (excluded from p50/p95/p99 on timeout)",
     ]
     if infrastructure_failure:
         lines.append(f"- Infrastructure status: {infrastructure_failure}")
@@ -345,9 +354,9 @@ def write_outputs(
         "metadata": metadata,
         "infrastructure_failure": infrastructure_failure,
         "summary": {
-            "p50_ms": percentile([r.elapsed_ms for r in results if r.status not in {"skipped", "failed"}], 50),
-            "p95_ms": percentile([r.elapsed_ms for r in results if r.status not in {"skipped", "failed"}], 95),
-            "p99_ms": percentile([r.elapsed_ms for r in results if r.status not in {"skipped", "failed"}], 99),
+            "p50_ms": percentile([r.elapsed_ms for r in results if r.status not in _NON_COMPLETE_STATUSES], 50),
+            "p95_ms": percentile([r.elapsed_ms for r in results if r.status not in _NON_COMPLETE_STATUSES], 95),
+            "p99_ms": percentile([r.elapsed_ms for r in results if r.status not in _NON_COMPLETE_STATUSES], 99),
             "status_counts": dict(Counter(r.status for r in results)),
             "source_breakdown": source_breakdown(results),
         },
@@ -394,6 +403,7 @@ def run_benchmark(args: argparse.Namespace) -> int:
         "cache_state": args.cache_state,
         "cache_dir": str(cache_dir),
         "fast_exit_threshold_ms": args.fast_exit_threshold_ms,
+        "per_ref_timeout_seconds": args.per_ref_timeout,
         "total_wall_seconds": 0.0,
         "reproduce_command": args.reproduce_command,
     }
@@ -434,17 +444,45 @@ def run_benchmark(args: argparse.Namespace) -> int:
         errors: List[Dict[str, Any]] = []
         url = None
         status = "failed"
+
+        # Run verify_reference inside a one-shot ThreadPoolExecutor so a
+        # single ref blocked by network noise cannot poison the whole p95
+        # measurement. ``--per-ref-timeout`` (default 60 s) is generous
+        # enough not to truncate normal slow refs (multi-version arXiv
+        # walks, throttled fan-outs) but tight enough to catch true
+        # infrastructure outliers like the 107 s lecun2015deep call from
+        # 2026-05-26's noisy bench.
+        #
+        # When a ref times out, the worker thread keeps running in the
+        # background (Python has no safe way to kill a thread mid-HTTP);
+        # the pool is shut down with wait=False so the harness moves on
+        # immediately. The thread will release once the underlying socket
+        # times out or the process exits.
+        pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"BenchRef-{index}")
         try:
-            verified_data, errors, url = checker.verify_reference(ref)
-            if verified_data is not None:
-                status = "verified"
-            elif is_infrastructure_timeout(errors):
-                status = "skipped"
-            else:
-                status = "unverified"
-        except Exception as exc:
-            errors = [{"error_type": "exception", "error_details": f"{type(exc).__name__}: {exc}"}]
-            status = "failed"
+            future = pool.submit(checker.verify_reference, ref)
+            try:
+                verified_data, errors, url = future.result(timeout=args.per_ref_timeout)
+                if verified_data is not None:
+                    status = "verified"
+                elif is_infrastructure_timeout(errors):
+                    status = "skipped"
+                else:
+                    status = "unverified"
+            except FuturesTimeoutError:
+                errors = [{
+                    "error_type": "harness_timeout",
+                    "error_details": (
+                        f"verify_reference exceeded --per-ref-timeout "
+                        f"({args.per_ref_timeout}s); excluded from p50/p95/p99"
+                    ),
+                }]
+                status = "harness_timeout"
+            except Exception as exc:
+                errors = [{"error_type": "exception", "error_details": f"{type(exc).__name__}: {exc}"}]
+                status = "failed"
+        finally:
+            pool.shutdown(wait=False)
         elapsed_ms = (time.perf_counter() - ref_start) * 1000.0
         after = snapshot_api_counts(checker)
         attempted = changed_sources(before, after)
@@ -472,7 +510,7 @@ def run_benchmark(args: argparse.Namespace) -> int:
         )
 
     metadata["total_wall_seconds"] = time.perf_counter() - batch_start
-    if any(result.status in {"skipped", "failed"} for result in results):
+    if any(result.status in _NON_COMPLETE_STATUSES for result in results):
         infrastructure_failure = "one or more references skipped/failed due infrastructure or exception"
 
     # Snapshot orchestrator-level counters after all refs complete so the
@@ -489,8 +527,8 @@ def run_benchmark(args: argparse.Namespace) -> int:
     write_outputs(args, metadata, results, infrastructure_failure, orchestrator_stats)
     print(
         "Benchmark complete: "
-        f"{len(results)} refs, p50={fmt_ms(percentile([r.elapsed_ms for r in results if r.status not in {'skipped', 'failed'}], 50))}, "
-        f"p95={fmt_ms(percentile([r.elapsed_ms for r in results if r.status not in {'skipped', 'failed'}], 95))}, "
+        f"{len(results)} refs, p50={fmt_ms(percentile([r.elapsed_ms for r in results if r.status not in _NON_COMPLETE_STATUSES], 50))}, "
+        f"p95={fmt_ms(percentile([r.elapsed_ms for r in results if r.status not in _NON_COMPLETE_STATUSES], 95))}, "
         f"report={args.report}"
     )
     if temp_cache:
@@ -530,6 +568,18 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         action="store_true",
         help="Skip the quick proxy sanity check and attempt live network calls anyway.",
     )
+    parser.add_argument(
+        "--per-ref-timeout",
+        type=float,
+        default=60.0,
+        help=(
+            "Per-reference hard wall-clock timeout in seconds. A ref that "
+            "exceeds this is marked status=harness_timeout and excluded "
+            "from p50/p95/p99 (still listed in the slowest-refs table). "
+            "Set generously enough to not truncate normal slow refs but "
+            "tight enough to reject single-ref network outliers."
+        ),
+    )
     return parser.parse_args(argv)
 
 
@@ -545,6 +595,8 @@ def resolve_profile_defaults(args: argparse.Namespace) -> None:
         command += f" --profile {args.profile}"
     if args.cache_state != "warm":
         command += f" --cache-state {args.cache_state}"
+    if args.per_ref_timeout != 60.0:
+        command += f" --per-ref-timeout {args.per_ref_timeout}"
     args.reproduce_command = command
 
 
