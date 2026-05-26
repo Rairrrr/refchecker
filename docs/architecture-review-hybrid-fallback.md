@@ -57,10 +57,12 @@ nothing to downgrade`.** New guard at the top of
 before deciding to walk; when there are no real errors AND no cited
 `vN`, the function returns immediately without any HTTP request.
 
-**Predicted impact (pending bench rerun)**: the 4-6 slow SS-verified arxiv
-refs that currently absorb 30-50 s through the walk should now return in
-under 5 s. Predicted diagnostic profile: p95 34 s → ~5 s, total wall-clock
-194 s → ~120 s. Predicted health profile: p95 41 s → ~3 s.
+**Post-I7 rerun**: the version-walk gate was real but not sufficient.
+Health improved from p50 1.38 s / p95 40.83 s / wall-clock 116.41 s to
+p50 0.89 s / p95 23.38 s / wall-clock 163.97 s. Diagnostic improved from
+p50 2.62 s / p95 34.00 s / wall-clock 194.53 s to p50 0.92 s / p95 22.20 s
+/ wall-clock 183.10 s. The remaining p95 is now dominated by ArXiv BibTeX
+fetch failures and network timeouts, not the historical-version loop.
 
 ### Other gates landed this session
 
@@ -76,7 +78,7 @@ under 5 s. Predicted diagnostic profile: p95 34 s → ~5 s, total wall-clock
 | # | Component | Verdict | Empirical signal | Status |
 |---|---|---|---|---|
 | 1 | Phase 2 SS retry budget (1 + 3 retries × exp backoff) | **Cap to 1** — saves wall-clock and p50, but not p95 | Pre: wall=687 s, p50=5.4 s. Post: wall=194 s (-72%), p50=2.6 s (-52%). p95 unchanged at 34-43 s — confirms retries were not the p95 driver. | **Landed `c2cacad`** |
-| 7 | `_check_arxiv_version_update` sequential historical-version walk | **Gate on real error_type entries** — actual p95 driver | Top-5 slowest verified refs all entered this walk with only info_type errors. T5 (4 versions) ≈30 s, Adam (9 versions) ≈60-90 s sequential HTTP. | **Landed `6f26fb0`** (predicted p95 drop pending rerun) |
+| 7 | `_check_arxiv_version_update` sequential historical-version walk | **Gate on real error_type entries** — real but partial p95 driver | Post-I7 diagnostic p50 improved 2.62 s → 0.92 s and p95 improved 34.00 s → 22.20 s. Remaining tail comes from ArXiv BibTeX fetch failures/timeouts. | **Landed `6f26fb0`; rerun captured** |
 | 2 | IdentityResolver gate placement | **Tighten on SS-first happy path** | Original 39-ref baseline showed wrong-paper risk on the SS-first fast path bypassing the gate that fan-out applies. | **Landed `1df5501`** |
 | 3 | `_verify_arxiv_parallel` (2-way) | **Rename + remove dead F-08 guard** | Only 2 refs were classified as arxiv-path in the original 39-ref run; sample too small to redesign. | Deferred — non-blocking |
 | 4 | `_verify_non_arxiv_parallel` 5-way fan-out | **Keep** | Genuine `as_completed + cancel + shutdown(wait=False)`. Fires for the 15% miss path. `fanout_cancelled_count=0` on the post-I3 rerun means the race always finishes after every future has already started — but that's a workload characteristic, not a design defect. | Keep |
@@ -541,7 +543,7 @@ is what actually happened.
 | `c2cacad` | I3 (cap SS Phase 2 retries) + I5 (dead code) | wall-clock −72% (687 → 194 s on diagnostic), p50 −52% (5.4 → 2.6 s). **p95 unchanged**. |
 | `d64f4ee` | Observability counters + bench profile mode | `fanout_cancelled_count` / `identity_rejected_count` exposed via `get_orchestrator_stats()`; bench surfaces them in the markdown report and JSON sidecar. |
 | `1df5501` | I2 (IdentityResolver gate on SS-first happy path) | Correctness only — fixture shows `identity_rejected_count = 0` so no observable latency change. The gate is still the right defense. |
-| `6f26fb0` | **I7 (the actual p95 driver)** — gate `_check_arxiv_version_update` on real `error_type` entries | Predicted (pending rerun): diagnostic p95 34 → ~5 s, health p95 41 → ~3 s. The sequential historical-version walk was the real cost — SS retries were a red herring on the p95 question. |
+| `6f26fb0` | **I7 (real but partial p95 driver)** — gate `_check_arxiv_version_update` on real `error_type` entries | Diagnostic p50 improved 2.62 s → 0.92 s and p95 improved 34.00 s → 22.20 s. Health p50 improved 1.38 s → 0.89 s and p95 improved 40.83 s → 23.38 s. |
 
 ### Calibrating the original prediction
 
@@ -573,24 +575,25 @@ internal multi-step behavior, not the orchestrator's retry policy.
 - **I4** (rename `_is_data_complete`): cosmetic. Skip until somebody is
   in that file anyway.
 
-### Next bench rerun should confirm
+### What the post-I7 rerun actually showed
 
-After the next `python benchmarks/verify_reference_baseline.py --profile diagnostic`:
+`python benchmarks/verify_reference_baseline.py --profile diagnostic` now
+reports:
 
-1. p95 should drop from 34 s to under 10 s (mostly the single-SS latency
-   on slow arxiv refs).
-2. p99 should drop similarly (62 → under 15 s).
-3. Total wall-clock should drop another 30-40% (194 → ~120-140 s).
-4. `identity_rejected_count` may still be 0 on this fixture — that doesn't
-   mean the gate is useless, it means the fixture doesn't exercise it.
-5. `fanout_cancelled_count` likely still 0 — the 6 miss-path refs aren't
-   close races.
+1. p50 improved from 2.62 s to 0.92 s, so the fix clearly removed common
+   per-reference overhead.
+2. p95 improved from 34.00 s to 22.20 s, but did not collapse below 10 s.
+3. Total wall-clock improved modestly from 194.53 s to 183.10 s.
+4. `identity_rejected_count` is still 0 on this fixture; the fixture does
+   not exercise the wrong-paper rejection path.
+5. `fanout_cancelled_count` is still 0; the 6 miss-path refs are not close
+   races.
 
-If any of (1-3) doesn't happen, there's a third bottleneck somewhere
-the sub-agent investigation didn't catch — most likely the
-`_get_latest_arxiv_version_number` HTTP call that still runs even on
-post-fix happy paths (the fix skips the loop but the single latest-version
-fetch happens earlier in the call sequence for the `cited_version` branch).
+The remaining bottleneck is likely the ArXiv BibTeX fetch path: the post-I7
+runs still logged failed fetches for `1409.0473`, `1303.5778`, `1609.02907`,
+`9999.99999`, `2103.00020`, `1706.02216`, and `1802.05365`. Next performance
+work should reduce those timeout budgets or make the arxiv enrichment path
+best-effort when SS has already verified existence.
 
 —
 
