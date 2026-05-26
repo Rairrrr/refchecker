@@ -1,9 +1,9 @@
 """
 Wrapper around refchecker library with progress callbacks for real-time updates.
 
-The deferred hallucination phase has been removed for the no-LLM fork. Results
-still emit hallucination_assessment=None for frontend/database schema
-compatibility.
+The deferred hallucination phase and extraction LLM construction are
+hard-disabled for the no-LLM fork. Results still emit
+hallucination_assessment=None for frontend/database schema compatibility.
 """
 import sys
 import os
@@ -122,8 +122,14 @@ def _make_cli_checker(llm_provider):
     bibliography finding and reference parsing so that logic/order matches CLI.
     """
     cli_checker = ArxivReferenceChecker.__new__(ArxivReferenceChecker)
-    cli_checker.llm_extractor = ReferenceExtractor(llm_provider) if llm_provider else None
-    cli_checker.llm_enabled = bool(llm_provider)
+    # Hard-disabled: WebUI wrapper keeps CLI-compatible fields but never enables
+    # LLM-assisted extraction in this no-LLM fork.
+    if False:  # pragma: no cover - intentionally dead code
+        cli_checker.llm_extractor = ReferenceExtractor(llm_provider) if llm_provider else None
+        cli_checker.llm_enabled = bool(llm_provider)
+    else:
+        cli_checker.llm_extractor = None
+        cli_checker.llm_enabled = False
     cli_checker.used_regex_extraction = False
     cli_checker.used_unreliable_extraction = False
     cli_checker.fatal_error = False
@@ -136,6 +142,7 @@ def _extract_pdf_text_cli_style(pdf_path: str, llm_provider) -> str:
     This keeps WebUI text extraction behavior aligned with CLI/bulk and avoids
     path-specific PDF parsing differences before bibliography detection.
     """
+    # llm_provider is retained for upstream-compatible signatures only.
     cli_checker = _make_cli_checker(llm_provider)
     with open(pdf_path, 'rb') as pdf_file:
         return cli_checker.extract_text_from_pdf(io.BytesIO(pdf_file.read()))
@@ -210,34 +217,38 @@ class ProgressRefChecker:
 
         # Initialize LLM if requested
         self.llm = None
-        if use_llm and llm_provider:
-            if is_multiuser_mode() and llm_provider.strip().lower() == "vllm":
-                raise ValueError("vLLM is only supported in single-user local deployments")
-            try:
-                # Build config dict for the LLM provider
-                llm_config = {}
-                if llm_model:
-                    llm_config['model'] = llm_model
-                if api_key:
-                    llm_config['api_key'] = api_key
-                if endpoint:
-                    llm_config['endpoint'] = endpoint
-                logger.info(f"Creating LLM provider '{llm_provider}' with api_key={'present' if api_key else 'MISSING'}, model={llm_model}")
-                provider = create_llm_provider(
-                    provider_name=llm_provider,
-                    config=llm_config
-                )
-                if provider.is_available():
-                    provider.cache_dir = cache_dir
-                    self.llm = provider
-                    logger.info(f"LLM provider '{llm_provider}' initialized and available")
-                else:
-                    logger.warning(f"LLM provider '{llm_provider}' created but NOT available (no valid API key). "
-                                   f"Checked: config api_key={'present' if api_key else 'MISSING'}, "
-                                   f"env REFCHECKER_ANTHROPIC_API_KEY={'set' if os.getenv('REFCHECKER_ANTHROPIC_API_KEY') else 'unset'}, "
-                                   f"env ANTHROPIC_API_KEY={'set' if os.getenv('ANTHROPIC_API_KEY') else 'unset'}")
-            except Exception as e:
-                logger.error(f"Failed to initialize LLM: {e}")
+        # Hard-disabled: this fork never constructs an extraction LLM, even if
+        # a legacy caller passes use_llm/provider/cache settings. The upstream
+        # block is kept verbatim under ``if False`` for merge compatibility.
+        if False:  # pragma: no cover - intentionally dead code
+            if use_llm and llm_provider:
+                if is_multiuser_mode() and llm_provider.strip().lower() == "vllm":
+                    raise ValueError("vLLM is only supported in single-user local deployments")
+                try:
+                    # Build config dict for the LLM provider
+                    llm_config = {}
+                    if llm_model:
+                        llm_config['model'] = llm_model
+                    if api_key:
+                        llm_config['api_key'] = api_key
+                    if endpoint:
+                        llm_config['endpoint'] = endpoint
+                    logger.info(f"Creating LLM provider '{llm_provider}' with api_key={'present' if api_key else 'MISSING'}, model={llm_model}")
+                    provider = create_llm_provider(
+                        provider_name=llm_provider,
+                        config=llm_config
+                    )
+                    if provider.is_available():
+                        provider.cache_dir = cache_dir
+                        self.llm = provider
+                        logger.info(f"LLM provider '{llm_provider}' initialized and available")
+                    else:
+                        logger.warning(f"LLM provider '{llm_provider}' created but NOT available (no valid API key). "
+                                       f"Checked: config api_key={'present' if api_key else 'MISSING'}, "
+                                       f"env REFCHECKER_ANTHROPIC_API_KEY={'set' if os.getenv('REFCHECKER_ANTHROPIC_API_KEY') else 'unset'}, "
+                                       f"env ANTHROPIC_API_KEY={'set' if os.getenv('ANTHROPIC_API_KEY') else 'unset'}")
+                except Exception as e:
+                    logger.error(f"Failed to initialize LLM: {e}")
 
         # Initialize reference checker
         self.hallucination_verifier = None
@@ -564,6 +575,7 @@ class ProgressRefChecker:
             raise asyncio.CancelledError()
 
     def _bibliography_cache_identity(self) -> str:
+        # self.llm is hard-disabled; keep the legacy cache-key shape with None.
         return llm_cache_identity_from_extractor(SimpleNamespace(llm_provider=self.llm) if self.llm else None)
 
     async def check_paper(self, paper_source: str, source_type: str) -> Dict[str, Any]:
@@ -620,6 +632,7 @@ class ProgressRefChecker:
                 refs, method = await asyncio.to_thread(
                     extract_pdf_references_with_grobid_fallback,
                     pdf_path=pdf_path,
+                    # self.llm is hard-disabled; this advertises deterministic fallback only.
                     llm_available=bool(self.llm),
                     failure_message=failure_message,
                 )
@@ -918,9 +931,11 @@ class ProgressRefChecker:
                         if fallback_refs:
                             references = fallback_refs
                             set_extraction_method(fallback_method)
-                    # If we used PDF/file extraction and LLM was configured, mark as LLM-assisted
-                    if self.llm and extraction_method in ('pdf', 'file', 'text'):
-                        set_extraction_method('llm')
+                    # Hard-disabled extraction LLM marker; self.llm is locked to None.
+                    if False:  # pragma: no cover - intentionally dead code
+                        # If we used PDF/file extraction and LLM was configured, mark as LLM-assisted
+                        if self.llm and extraction_method in ('pdf', 'file', 'text'):
+                            set_extraction_method('llm')
 
                 # Save to disk cache
                 if references:
@@ -1267,42 +1282,44 @@ class ProgressRefChecker:
                     from refchecker.utils.text_utils import validate_parsed_references
                     validation = await asyncio.to_thread(validate_parsed_references, refs)
                     
-                    if not validation['is_valid'] and self.llm:
-                        logger.debug(f"LaTeX parsing validation failed (quality: {validation['quality_score']:.2f}), trying LLM fallback")
-                        # Try LLM fallback
-                        try:
-                            llm_refs = await asyncio.to_thread(cli_checker.llm_extractor.extract_references, bibtex_content)
-                            if llm_refs:
-                                # DEBUG: Log raw LLM output
-                                debug_log(f"LLM raw output ({len(llm_refs)} refs):")
-                                for i, r in enumerate(llm_refs[:5]):
-                                    debug_log(f"  [{i+1}] {str(r)[:150]}")
-                                processed_refs = await asyncio.to_thread(cli_checker._process_llm_extracted_references, llm_refs)
-                                # DEBUG: Log processed refs with potential issues
-                                for idx, ref in enumerate(processed_refs):
-                                    title = ref.get('title', '')
-                                    if title and (title.isdigit() or len(title) < 10):
-                                        debug_log(f"PARSE ISSUE after LLM ref {idx+1}: title='{title}' authors={ref.get('authors', [])[:2]}")
-                                llm_validation = await asyncio.to_thread(validate_parsed_references, processed_refs)
-                                if llm_validation['quality_score'] > validation['quality_score']:
-                                    logger.info(f"LLM extraction improved quality ({llm_validation['quality_score']:.2f})")
-                                    # Normalize field names (journal -> venue)
-                                    processed_refs = [_normalize_reference_fields(ref) for ref in processed_refs]
-                                    return (processed_refs, 'llm')
-                        except Exception as e:
-                            error_msg = str(e)
-                            error_lower = error_msg.lower()
-                            logger.warning(f"LLM fallback failed: {e}")
-                            # Surface quota/auth errors so the user knows
-                            if "429" in error_msg or "quota" in error_lower or "rate" in error_lower or "exceeded" in error_lower:
-                                await self.emit_progress("extracting", {
-                                    "message": "LLM extraction skipped — API quota exceeded. Using standard parser instead."
-                                })
-                            elif "401" in error_msg or "unauthorized" in error_lower:
-                                await self.emit_progress("extracting", {
-                                    "message": "LLM extraction skipped — invalid API key. Using standard parser instead."
-                                })
-                    
+                    # Hard-disabled extraction LLM fallback; self.llm is locked to None.
+                    if False:  # pragma: no cover - intentionally dead code
+                        if not validation['is_valid'] and self.llm:
+                            logger.debug(f"LaTeX parsing validation failed (quality: {validation['quality_score']:.2f}), trying LLM fallback")
+                            # Try LLM fallback
+                            try:
+                                llm_refs = await asyncio.to_thread(cli_checker.llm_extractor.extract_references, bibtex_content)
+                                if llm_refs:
+                                    # DEBUG: Log raw LLM output
+                                    debug_log(f"LLM raw output ({len(llm_refs)} refs):")
+                                    for i, r in enumerate(llm_refs[:5]):
+                                        debug_log(f"  [{i+1}] {str(r)[:150]}")
+                                    processed_refs = await asyncio.to_thread(cli_checker._process_llm_extracted_references, llm_refs)
+                                    # DEBUG: Log processed refs with potential issues
+                                    for idx, ref in enumerate(processed_refs):
+                                        title = ref.get('title', '')
+                                        if title and (title.isdigit() or len(title) < 10):
+                                            debug_log(f"PARSE ISSUE after LLM ref {idx+1}: title='{title}' authors={ref.get('authors', [])[:2]}")
+                                    llm_validation = await asyncio.to_thread(validate_parsed_references, processed_refs)
+                                    if llm_validation['quality_score'] > validation['quality_score']:
+                                        logger.info(f"LLM extraction improved quality ({llm_validation['quality_score']:.2f})")
+                                        # Normalize field names (journal -> venue)
+                                        processed_refs = [_normalize_reference_fields(ref) for ref in processed_refs]
+                                        return (processed_refs, 'llm')
+                            except Exception as e:
+                                error_msg = str(e)
+                                error_lower = error_msg.lower()
+                                logger.warning(f"LLM fallback failed: {e}")
+                                # Surface quota/auth errors so the user knows
+                                if "429" in error_msg or "quota" in error_lower or "rate" in error_lower or "exceeded" in error_lower:
+                                    await self.emit_progress("extracting", {
+                                        "message": "LLM extraction skipped — API quota exceeded. Using standard parser instead."
+                                    })
+                                elif "401" in error_msg or "unauthorized" in error_lower:
+                                    await self.emit_progress("extracting", {
+                                        "message": "LLM extraction skipped — invalid API key. Using standard parser instead."
+                                    })
+                        
                     logger.info(f"Extracted {len(refs)} references from .bbl content")
                     # Normalize field names (journal -> venue)
                     refs = [_normalize_reference_fields(ref) for ref in refs]
