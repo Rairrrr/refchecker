@@ -69,13 +69,19 @@ export const getEffectiveReferenceStatus = (reference = {}, isCheckComplete = fa
   const baseStatus = (reference.status || '').trim().toLowerCase()
   const llmMatch = llmFoundMetadataMatchesCitation(reference)
 
+  // Defensive guard: in the prior LLM-enabled topology the backend set
+  // hallucination_check_pending to flag a ref that still had a downstream
+  // LLM phase. The current backend never sets it, so this branch is dead
+  // for live traffic — but it stays as a safety net in case an older
+  // payload (cached, replayed, or under test) still carries the flag.
   if (reference.hallucination_check_pending && !reference.hallucination_assessment) {
     return 'checking'
   }
 
-  if (baseStatus === 'unverified' && !reference.hallucination_assessment && !isCheckComplete) {
-    return 'checking'
-  }
+  // NOTE: 'unverified' is a TERMINAL status. Once the backend stamps it,
+  // we render ❓ immediately — there is no downstream LLM hallucination
+  // phase that could later upgrade or refute it. (Previously this branch
+  // returned 'checking' to wait for that phase.)
 
   // Explicit false-hallucination override: if LLM-found metadata clearly matches
   // the citation, treat it as verified even when backend labeled hallucination.
@@ -158,9 +164,9 @@ export const computeReferenceStats = (references = [], isCheckComplete = false) 
   })
 
   const finalized = processed.filter(r => {
-    const s = (r?.status || '').toLowerCase()
+    // Defensive guard for legacy/cached payloads (see getEffectiveReferenceStatus).
     if (r?.hallucination_check_pending && !r?.hallucination_assessment) return false
-    if (s === 'unverified' && !r?.hallucination_assessment && !isCheckComplete) return false
+    // 'unverified' is terminal in this fork — count it as finalized immediately.
     return true
   })
 

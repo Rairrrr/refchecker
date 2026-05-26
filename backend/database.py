@@ -5,6 +5,7 @@ import aiosqlite
 import base64
 import hashlib
 import json
+import logging
 import os
 import re
 import sys
@@ -12,6 +13,11 @@ from datetime import datetime
 from typing import List, Optional, Dict, Any
 from pathlib import Path
 from cryptography.fernet import Fernet, InvalidToken
+
+# Module logger — used by decrypt_secret's failure branch and any future
+# diagnostic logging. Defining this here prevents NameError when secret
+# decryption fails (e.g. encryption key changed across deploys).
+logger = logging.getLogger(__name__)
 
 
 SECRET_VALUE_PREFIX = "enc:"

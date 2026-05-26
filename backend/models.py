@@ -15,12 +15,20 @@ class CheckSource(str, Enum):
 
 
 class CheckRequest(BaseModel):
-    """Request to check a paper"""
+    """Request to check a paper.
+
+    No-LLM fork: the llm_* and use_llm fields are kept in the schema for
+    upstream merge compatibility but are silently ignored at every active
+    endpoint. Defaults are None / False so the OpenAPI documentation does
+    not falsely advertise LLM usage. The actual /api/check endpoint uses
+    multipart Form() fields directly, not this model, so changing the
+    defaults here has no runtime effect — it only fixes the schema lie.
+    """
     source_type: CheckSource
     source_value: str  # URL or filename
-    llm_provider: Optional[str] = "anthropic"
-    llm_model: Optional[str] = None
-    use_llm: bool = True
+    llm_provider: Optional[str] = None  # deprecated, ignored
+    llm_model: Optional[str] = None     # deprecated, ignored
+    use_llm: bool = False                # deprecated, always False at runtime
 
 
 class ReferenceError(BaseModel):
@@ -79,7 +87,14 @@ class WebSocketMessage(BaseModel):
 
 
 class CheckHistoryItem(BaseModel):
-    """History item summary"""
+    """History item summary.
+
+    No-LLM fork: ``llm_provider`` and ``llm_model`` are preserved in the
+    schema because old DB rows still have these columns populated. New
+    rows always write None (see backend/main.py run_check sanitization).
+    The fields cannot be removed without a DB migration; until then
+    callers should treat them as audit-only and never act on them.
+    """
     id: int
     paper_title: str
     paper_source: str
@@ -88,8 +103,8 @@ class CheckHistoryItem(BaseModel):
     errors_count: int
     warnings_count: int
     unverified_count: int
-    llm_provider: Optional[str] = None
-    llm_model: Optional[str] = None
+    llm_provider: Optional[str] = None  # legacy DB field, audit-only
+    llm_model: Optional[str] = None     # legacy DB field, audit-only
     status: str = "completed"
     source_type: Optional[str] = None
 

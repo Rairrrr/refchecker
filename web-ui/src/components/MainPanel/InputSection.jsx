@@ -3,18 +3,12 @@ import Button from '../common/Button'
 import FileDropZone from './FileDropZone'
 import BulkInputZone from './BulkInputZone'
 import { useCheckStore } from '../../stores/useCheckStore'
-import { useConfigStore } from '../../stores/useConfigStore'
 import { useHistoryStore } from '../../stores/useHistoryStore'
 import { useKeyStore } from '../../stores/useKeyStore'
 import { useShallow } from 'zustand/react/shallow'
 import { useFileUpload } from '../../hooks/useFileUpload'
 import * as api from '../../utils/api'
 import { logger } from '../../utils/logger'
-
-function getConfigApiKey(keyStore, config) {
-  if (!config) return null
-  return keyStore.getKey(`llm:${config.id}`) || keyStore.getKey(config.provider)
-}
 
 /**
  * Sanitize URL input - detect and fix duplicated URLs
@@ -60,7 +54,6 @@ export default function InputSection() {
     setError: s.setError,
   })))
   
-  const { getSelectedExtractionConfig, getSelectedHallucinationConfig, getSelectedConfig } = useConfigStore()
   const { fetchHistory, clearSelection, selectCheck } = useHistoryStore()
   
   const fileUpload = useFileUpload()
@@ -81,19 +74,18 @@ export default function InputSection() {
     }
 
     setIsSubmitting(true)
-    
+
     try {
-      // Get selected LLM configs
-      const config = getSelectedExtractionConfig?.() || getSelectedConfig()
-      const hallucinationConfig = getSelectedHallucinationConfig?.() || config
-      
       // Sanitize URL input to handle duplicated URLs (e.g., from double paste)
       const sanitizedUrl = inputMode === 'url' ? sanitizeUrlInput(inputValue) : null
-      
+
       // Build form data
+      // NOTE: LLM-related fields (llm_provider, llm_model, use_llm, api_key,
+      // hallucination_*) are intentionally NOT sent. Verification is
+      // deterministic — see refchecker_wrapper.py for the rationale.
       const formData = new FormData()
       formData.append('source_type', inputMode === 'url' ? 'url' : inputMode === 'file' ? 'file' : 'text')
-      
+
       if (inputMode === 'url') {
         formData.append('source_value', sanitizedUrl)
       } else if (inputMode === 'file') {
@@ -102,44 +94,14 @@ export default function InputSection() {
         formData.append('source_text', textValue)
       }
 
-      // Add LLM config
-      if (config) {
-        formData.append('llm_config_id', config.id.toString())
-        formData.append('llm_provider', config.provider)
-        if (config.model) {
-          formData.append('llm_model', config.model)
-        }
-        formData.append('use_llm', 'true')
-        if (hallucinationConfig) {
-          formData.append('hallucination_config_id', hallucinationConfig.id.toString())
-          formData.append('hallucination_provider', hallucinationConfig.provider)
-          if (hallucinationConfig.model) {
-            formData.append('hallucination_model', hallucinationConfig.model)
-          }
-        }
-      } else {
-        formData.append('use_llm', 'false')
-      }
-
-      // Attach per-tab API keys from the in-memory browser store.
+      // Forward only the Semantic Scholar key — it's not an LLM key and is
+      // still used by the deterministic verifier for metadata lookups.
       const keyStore = useKeyStore.getState()
-      const llmKey = getConfigApiKey(keyStore, config)
-      const hallucinationKey = getConfigApiKey(keyStore, hallucinationConfig)
-      if (llmKey) formData.append('api_key', llmKey)
-      else if (config && !config.has_key) {
-        logger.warn('InputSection', `No API key for provider '${config.provider}'. LLM features may be unavailable.`)
-      }
-      if (hallucinationKey) formData.append('hallucination_api_key', hallucinationKey)
       const ssKey = keyStore.getKey('semantic_scholar')
       if (ssKey) formData.append('semantic_scholar_api_key', ssKey)
 
-      logger.info('Check', 'Initiating check request', { 
-        mode: inputMode, 
-        llm: config?.provider,
-        model: config?.model,
-        hallucinationLlm: hallucinationConfig?.provider,
-        hallucinationModel: hallucinationConfig?.model,
-        hasApiKey: !!(llmKey || config?.has_key),
+      logger.info('Check', 'Initiating check request', {
+        mode: inputMode,
         source: inputMode === 'url' ? sanitizedUrl : (inputMode === 'file' ? fileUpload.file?.name : 'pasted text')
       })
 
@@ -181,10 +143,10 @@ export default function InputSection() {
         errors_count: 0,
         warnings_count: 0,
         unverified_count: 0,
-        llm_provider: config?.provider || null,
-        llm_model: config?.model || null,
-        hallucination_provider: hallucinationConfig?.provider || null,
-        hallucination_model: hallucinationConfig?.model || null,
+        llm_provider: null,
+        llm_model: null,
+        hallucination_provider: null,
+        hallucination_model: null,
         status: 'in_progress',
         session_id: session_id,
       })
@@ -218,31 +180,22 @@ export default function InputSection() {
     setIsSubmitting(true)
 
     try {
-      const config = getSelectedExtractionConfig?.() || getSelectedConfig()
-      const hallucinationConfig = getSelectedHallucinationConfig?.() || config
+      // NOTE: LLM-related fields (llm_provider, llm_model, use_llm, api_key,
+      // hallucination_*) are intentionally NOT sent — verification is
+      // deterministic. Only the Semantic Scholar key is forwarded because
+      // it's used by the metadata lookup pipeline, not by any LLM.
       const { addToHistory } = useHistoryStore.getState()
       const keyStore = useKeyStore.getState()
-      const llmKey = getConfigApiKey(keyStore, config)
-      const hallucinationKey = getConfigApiKey(keyStore, hallucinationConfig)
       const ssKey = keyStore.getKey('semantic_scholar')
-      
+
       let response
-      
+
       if (bulkMode === 'urls') {
         const urls = bulkUrls.split('\n').map(u => u.trim()).filter(Boolean)
-        
+
         response = await api.startBatchCheck({
           urls,
           batch_label: urls.length === 1 ? urls[0] : `${urls.length} 篇论文的批次`,
-          llm_config_id: config?.id,
-          llm_provider: config?.provider || 'anthropic',
-          llm_model: config?.model,
-          hallucination_config_id: hallucinationConfig?.id,
-          hallucination_provider: hallucinationConfig?.provider,
-          hallucination_model: hallucinationConfig?.model,
-          use_llm: !!config,
-          api_key: llmKey,
-          hallucination_api_key: hallucinationKey,
           semantic_scholar_api_key: ssKey,
         })
       } else {
@@ -250,23 +203,8 @@ export default function InputSection() {
         const formData = new FormData()
         bulkFiles.forEach(file => formData.append('files', file))
         formData.append('batch_label', bulkFiles.length === 1 ? bulkFiles[0].name : `${bulkFiles.length} 个文件的批次`)
-        if (config) {
-          formData.append('llm_config_id', config.id.toString())
-          formData.append('llm_provider', config.provider)
-          if (config.model) formData.append('llm_model', config.model)
-          formData.append('use_llm', 'true')
-          if (hallucinationConfig) {
-            formData.append('hallucination_config_id', hallucinationConfig.id.toString())
-            formData.append('hallucination_provider', hallucinationConfig.provider)
-            if (hallucinationConfig.model) formData.append('hallucination_model', hallucinationConfig.model)
-          }
-        } else {
-          formData.append('use_llm', 'false')
-        }
-        if (llmKey) formData.append('api_key', llmKey)
-        if (hallucinationKey) formData.append('hallucination_api_key', hallucinationKey)
         if (ssKey) formData.append('semantic_scholar_api_key', ssKey)
-        
+
         response = await api.startBatchFileCheck(formData)
       }
 
@@ -293,10 +231,10 @@ export default function InputSection() {
           errors_count: 0,
           warnings_count: 0,
           unverified_count: 0,
-          llm_provider: config?.provider || null,
-          llm_model: config?.model || null,
-          hallucination_provider: hallucinationConfig?.provider || null,
-          hallucination_model: hallucinationConfig?.model || null,
+          llm_provider: null,
+          llm_model: null,
+          hallucination_provider: null,
+          hallucination_model: null,
           status: 'in_progress',
           session_id: check.session_id,
           batch_id: batch_id,

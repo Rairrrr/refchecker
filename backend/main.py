@@ -735,16 +735,23 @@ class BatchLabelUpdate(BaseModel):
 
 
 class BatchUrlsRequest(BaseModel):
-    """Request model for batch URL submission"""
+    """Request model for batch URL submission.
+
+    No-LLM fork: the llm_*/hallucination_*/api_key/use_llm fields are
+    kept in the schema for backward-compatibility with older clients
+    but are silently dropped by run_check's sanitisation block. Defaults
+    are None / False so the OpenAPI schema does not falsely advertise
+    that this tool calls an LLM.
+    """
     urls: list[str]
     batch_label: Optional[str] = None
     llm_config_id: Optional[int] = None
-    llm_provider: str = "anthropic"
-    llm_model: Optional[str] = None
+    llm_provider: Optional[str] = None       # deprecated, ignored
+    llm_model: Optional[str] = None          # deprecated, ignored
     hallucination_config_id: Optional[int] = None
     hallucination_provider: Optional[str] = None
     hallucination_model: Optional[str] = None
-    use_llm: bool = True
+    use_llm: bool = False                    # deprecated, always False at runtime
     api_key: Optional[str] = None
     hallucination_api_key: Optional[str] = None
     semantic_scholar_api_key: Optional[str] = None
@@ -1189,13 +1196,18 @@ async def start_check(
     source_value: Optional[str] = Form(None),
     file: Optional[UploadFile] = File(None),
     source_text: Optional[str] = Form(None),
+    # No-LLM fork: the llm_*/hallucination_*/api_key/use_llm Form fields are
+    # accepted (older clients may still send them, see the deprecated-field
+    # drop block below) but the Form() defaults now advertise the actual
+    # runtime behaviour — no LLM. These defaults flow into the OpenAPI
+    # schema that clients consume.
     llm_config_id: Optional[int] = Form(None),
-    llm_provider: str = Form("anthropic"),
-    llm_model: Optional[str] = Form(None),
+    llm_provider: Optional[str] = Form(None),  # deprecated, ignored
+    llm_model: Optional[str] = Form(None),     # deprecated, ignored
     hallucination_config_id: Optional[int] = Form(None),
     hallucination_provider: Optional[str] = Form(None),
     hallucination_model: Optional[str] = Form(None),
-    use_llm: bool = Form(True),
+    use_llm: bool = Form(False),                # deprecated, always False at runtime
     api_key: Optional[str] = Form(None),
     hallucination_api_key: Optional[str] = Form(None),
     semantic_scholar_api_key: Optional[str] = Form(None),
@@ -1209,12 +1221,13 @@ async def start_check(
         source_type: 'url' or 'file'
         source_value: URL or ArXiv ID (for url type)
         file: Uploaded file (for file type)
-        api_key: API key from client (sent per-request, never stored)
         semantic_scholar_api_key: SS API key from client, or stored key in single-user mode
-        llm_config_id: ID of the LLM config to use (for provider/model/endpoint)
-        llm_provider: LLM provider to use
-        llm_model: Specific model to use
-        use_llm: Whether to use LLM for extraction
+
+    Notes:
+        The ``llm_*``, ``use_llm``, ``api_key``, and ``hallucination_*`` form
+        fields are deprecated and ignored. Verification in this fork is
+        deterministic and never invokes an LLM; the parameters are still
+        accepted so that older cached frontends don't 422.
 
     Returns:
         Session ID for tracking progress via WebSocket
@@ -1224,18 +1237,39 @@ async def start_check(
         source_value = _form_default_value(source_value)
         file = _form_default_value(file)
         source_text = _form_default_value(source_text)
-        llm_config_id = _form_default_value(llm_config_id)
-        llm_provider = _form_default_value(llm_provider)
-        llm_model = _form_default_value(llm_model)
-        hallucination_config_id = _form_default_value(hallucination_config_id)
-        hallucination_provider = _form_default_value(hallucination_provider)
-        hallucination_model = _form_default_value(hallucination_model)
-        use_llm = _form_default_value(use_llm)
-        api_key = _form_default_value(api_key)
-        hallucination_api_key = _form_default_value(hallucination_api_key)
         semantic_scholar_api_key = await _resolve_semantic_scholar_api_key(
             _form_default_value(semantic_scholar_api_key)
         )
+
+        # ── Drop deprecated LLM fields ──
+        # Verification never invokes an LLM in this fork. We still accept the
+        # fields (no 422 for stale clients) but log when any are present so
+        # we can spot frontends that haven't refreshed.
+        _deprecated_llm_fields = {
+            "llm_config_id": _form_default_value(llm_config_id),
+            "llm_provider": _form_default_value(llm_provider),
+            "llm_model": _form_default_value(llm_model),
+            "hallucination_config_id": _form_default_value(hallucination_config_id),
+            "hallucination_provider": _form_default_value(hallucination_provider),
+            "hallucination_model": _form_default_value(hallucination_model),
+            "use_llm": _form_default_value(use_llm),
+            "api_key": _form_default_value(api_key),
+            "hallucination_api_key": _form_default_value(hallucination_api_key),
+        }
+        for _name, _value in _deprecated_llm_fields.items():
+            if _value not in (None, "", False):
+                logger.debug("deprecated LLM field received: %s", _name)
+
+        # Force the no-LLM contract for everything downstream.
+        use_llm = False
+        llm_provider = None
+        llm_model = None
+        effective_api_key = None
+        endpoint = None
+        resolved_hallucination_provider = None
+        resolved_hallucination_model = None
+        resolved_hallucination_api_key = None
+        resolved_hallucination_endpoint = None
 
         # Generate session ID
         session_id = str(uuid.uuid4())
@@ -1243,43 +1277,8 @@ async def start_check(
 
         user_id = get_user_id_filter(current_user)
 
-        # API keys from form (browser storage) take precedence over stored keys.
-        logger.info(f"API key from form: {'present' if api_key else 'MISSING'}, use_llm={use_llm}, provider={llm_provider}")
-        llm_provider, llm_model, effective_api_key, endpoint = await _resolve_llm_config_for_request(
-            user_id=user_id,
-            use_llm=use_llm,
-            llm_config_id=llm_config_id,
-            llm_provider=llm_provider,
-            llm_model=llm_model,
-            api_key=api_key,
-        )
-        resolved_hallucination_provider = hallucination_provider
-        resolved_hallucination_model = hallucination_model
-        resolved_hallucination_api_key = hallucination_api_key
-        resolved_hallucination_endpoint = None
-        if hallucination_config_id or hallucination_provider:
-            (
-                resolved_hallucination_provider,
-                resolved_hallucination_model,
-                resolved_hallucination_api_key,
-                resolved_hallucination_endpoint,
-            ) = await _resolve_llm_config_for_request(
-                user_id=user_id,
-                use_llm=use_llm,
-                llm_config_id=hallucination_config_id,
-                llm_provider=hallucination_provider,
-                llm_model=hallucination_model,
-                api_key=hallucination_api_key,
-                require_hallucination_capable=True,
-            )
         logger.info(
-            "Effective LLMs resolved: extraction=%s/%s key=%s; hallucination=%s/%s key=%s; SS=%s",
-            llm_provider,
-            llm_model,
-            'present' if effective_api_key else 'MISSING',
-            resolved_hallucination_provider,
-            resolved_hallucination_model,
-            'present' if resolved_hallucination_api_key else 'MISSING',
+            "Check started without LLM (deterministic only); SS=%s",
             'present' if semantic_scholar_api_key else 'MISSING',
         )
 
@@ -1401,18 +1400,23 @@ async def start_check(
             },
         )
 
-        # Start check in background
+        # Start check in background — no-LLM contract: the sanitize block
+        # above zeroed out llm_provider / llm_model / effective_api_key /
+        # endpoint / resolved_hallucination_* . Pass literals here so the
+        # AST contract test (tests/contract/test_no_llm_callsites.py)
+        # statically verifies every run_check callsite is LLM-free.
         cancel_event = asyncio.Event()
         task = asyncio.create_task(
             run_check(
                 session_id, check_id, paper_source, source_type,
-                llm_provider, llm_model, effective_api_key, endpoint,
-                use_llm, cancel_event, user_id,
+                None, None, None, None,   # llm_provider, llm_model, api_key, endpoint
+                False,                     # use_llm
+                cancel_event, user_id,
                 semantic_scholar_api_key=semantic_scholar_api_key,
-                hallucination_provider=resolved_hallucination_provider,
-                hallucination_model=resolved_hallucination_model,
-                hallucination_api_key=resolved_hallucination_api_key,
-                hallucination_endpoint=resolved_hallucination_endpoint,
+                hallucination_provider=None,
+                hallucination_model=None,
+                hallucination_api_key=None,
+                hallucination_endpoint=None,
             )
         )
         slot_acquired = False  # ownership transferred to run_check's finally block
@@ -1468,6 +1472,32 @@ async def run_check(
         use_llm: Whether to use LLM
         semantic_scholar_api_key: Semantic Scholar API key from browser storage or the single-user database
     """
+    # ── No-LLM contract chokepoint ──
+    # Every run_check invocation (regardless of which endpoint called us)
+    # is forced into the deterministic-only verification path. Older code
+    # paths (recheck, batch URL, batch file, batch recheck) historically
+    # loaded llm_provider from the DB or hard-coded use_llm=True; if any
+    # of those slip back in via a refactor, we collapse them here. The
+    # callsites also pass None/False explicitly — this is the safety net,
+    # not the only defense. The tests/contract/ AST check prevents future
+    # callsites from re-introducing LLM args.
+    if llm_provider is not None or llm_model is not None or api_key is not None \
+            or endpoint is not None or use_llm is True:
+        logger.debug(
+            "run_check: dropped legacy LLM args from caller "
+            "(use_llm=%s, llm_provider=%s)",
+            use_llm, llm_provider,
+        )
+    llm_provider = None
+    llm_model = None
+    api_key = None
+    endpoint = None
+    use_llm = False
+    hallucination_provider = None
+    hallucination_model = None
+    hallucination_api_key = None
+    hallucination_endpoint = None
+
     user_row = await db.get_user_by_id(user_id) if user_id else None
     provider = user_row.get("provider") if user_row else None
     email_domain = extract_email_domain(user_row.get("email")) if user_row else None
@@ -2317,7 +2347,9 @@ async def recheck(
             },
         )
 
-        # Start check in background
+        # Start check in background — no-LLM contract: even on recheck
+        # we never construct an LLM. The original check's llm_provider /
+        # llm_model are kept in the DB row for audit purposes only.
         cancel_event = asyncio.Event()
         task = asyncio.create_task(
             run_check(
@@ -2325,11 +2357,11 @@ async def recheck(
                 new_check_id,
                 source,
                 source_type,
-                llm_provider,
-                llm_model,
-                None,  # no API key for recheck (not available without re-auth)
-                None,  # no endpoint for recheck
-                True,
+                None,    # llm_provider
+                None,    # llm_model
+                None,    # api_key
+                None,    # endpoint
+                False,   # use_llm
                 cancel_event,
                 user_id,
             )
@@ -2539,18 +2571,21 @@ async def start_batch_check(
                 },
             )
             
-            # Start check in background (run_check's finally will release the slot)
+            # Start check in background (run_check's finally will release the slot).
+            # No-LLM contract: even if the caller's request still carries LLM
+            # provider/key fields (older clients may), we never forward them.
             cancel_event = asyncio.Event()
             task = asyncio.create_task(
                 run_check(
                     session_id, check_id, url, 'url',
-                    llm_provider, llm_model, effective_api_key, endpoint,
-                    request.use_llm, cancel_event, user_id,
+                    None, None, None, None,   # llm_provider, llm_model, api_key, endpoint
+                    False,                     # use_llm
+                    cancel_event, user_id,
                     semantic_scholar_api_key=semantic_scholar_api_key,
-                    hallucination_provider=resolved_hallucination_provider,
-                    hallucination_model=resolved_hallucination_model,
-                    hallucination_api_key=resolved_hallucination_api_key,
-                    hallucination_endpoint=resolved_hallucination_endpoint,
+                    hallucination_provider=None,
+                    hallucination_model=None,
+                    hallucination_api_key=None,
+                    hallucination_endpoint=None,
                 )
             )
             active_checks[session_id] = {
@@ -2587,13 +2622,18 @@ async def start_batch_check(
 async def start_batch_check_files(
     files: list[UploadFile] = File(...),
     batch_label: Optional[str] = Form(None),
+    # No-LLM fork: the llm_*/hallucination_*/api_key/use_llm Form fields are
+    # accepted (older clients may still send them, see the deprecated-field
+    # drop block below) but the Form() defaults now advertise the actual
+    # runtime behaviour — no LLM. These defaults flow into the OpenAPI
+    # schema that clients consume.
     llm_config_id: Optional[int] = Form(None),
-    llm_provider: str = Form("anthropic"),
-    llm_model: Optional[str] = Form(None),
+    llm_provider: Optional[str] = Form(None),  # deprecated, ignored
+    llm_model: Optional[str] = Form(None),     # deprecated, ignored
     hallucination_config_id: Optional[int] = Form(None),
     hallucination_provider: Optional[str] = Form(None),
     hallucination_model: Optional[str] = Form(None),
-    use_llm: bool = Form(True),
+    use_llm: bool = Form(False),                # deprecated, always False at runtime
     api_key: Optional[str] = Form(None),
     hallucination_api_key: Optional[str] = Form(None),
     semantic_scholar_api_key: Optional[str] = Form(None),
@@ -2789,17 +2829,19 @@ async def start_batch_check_files(
                 },
             )
             
+            # No-LLM contract: same as the batch-URL path above — never forward LLM args.
             cancel_event = asyncio.Event()
             task = asyncio.create_task(
                 run_check(
                     session_id, check_id, file_info['path'], 'file',
-                    llm_provider, llm_model, effective_api_key, endpoint,
-                    use_llm, cancel_event, user_id,
+                    None, None, None, None,   # llm_provider, llm_model, api_key, endpoint
+                    False,                     # use_llm
+                    cancel_event, user_id,
                     semantic_scholar_api_key=semantic_scholar_api_key,
-                    hallucination_provider=resolved_hallucination_provider,
-                    hallucination_model=resolved_hallucination_model,
-                    hallucination_api_key=resolved_hallucination_api_key,
-                    hallucination_endpoint=resolved_hallucination_endpoint,
+                    hallucination_provider=None,
+                    hallucination_model=None,
+                    hallucination_api_key=None,
+                    hallucination_endpoint=None,
                 )
             )
             active_checks[session_id] = {
@@ -3001,11 +3043,16 @@ async def recheck_batch(batch_id: str, current_user: UserInfo = Depends(require_
                 user_id=user_id,
             )
             
+            # No-LLM contract: batch recheck loads llm_provider from the
+            # original DB rows but never reconstructs an LLM. The historic
+            # values stay in the DB for audit; verification is deterministic.
             cancel_event = asyncio.Event()
             task = asyncio.create_task(
                 run_check(
                     session_id, check_id, source, source_type,
-                    llm_provider, llm_model, None, None, True, cancel_event, user_id
+                    None, None, None, None,   # llm_provider, llm_model, api_key, endpoint
+                    False,                     # use_llm
+                    cancel_event, user_id,
                 )
             )
             active_checks[session_id] = {
@@ -3085,16 +3132,31 @@ async def update_check_label(
 
 # LLM Configuration endpoints
 
+# ──────────────────────────────────────────────────────────────────────
+# LLM configuration endpoints — retired in the no-LLM fork
+# ──────────────────────────────────────────────────────────────────────
+# Every endpoint in this group historically created/read/validated LLM
+# provider configs. They are kept here with their original signatures
+# for upstream merge compatibility, but each function body now returns
+# HTTP 410 Gone. This is enforced by the AST contract test in
+# tests/contract/test_no_llm_callsites.py.
+#
+# In particular /api/llm-configs/validate USED to make a real API call
+# to OpenAI / Anthropic / Google to test a user-supplied key — a
+# server-side LLM proxy that does not belong in a tool whose entire
+# pitch is "no LLM in the verification path". It now 410s.
+
+_LLM_DISABLED_DETAIL = (
+    "LLM configuration is not supported in this fork. Verification is "
+    "deterministic-only — see /api/settings for the deterministic settings "
+    "you can configure (max_concurrent_checks, db_path, cache_dir)."
+)
+
+
 @app.get("/api/llm-configs")
 async def get_llm_configs(current_user: UserInfo = Depends(require_user)):
-    """Get all LLM configurations (API keys are not returned)"""
-    try:
-        user_id = get_user_id_filter(current_user)
-        configs = await db.get_llm_configs(user_id=user_id)
-        return configs
-    except Exception as e:
-        logger.error(f"Error getting LLM configs: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+    """[NO-LLM FORK] Retired endpoint — returns 410 Gone."""
+    raise HTTPException(status_code=410, detail=_LLM_DISABLED_DETAIL)
 
 
 @app.post("/api/llm-configs")
@@ -3102,46 +3164,8 @@ async def create_llm_config(
     config: LLMConfigCreate,
     current_user: UserInfo = Depends(require_user),
 ):
-    """Create a new LLM configuration"""
-    try:
-        user_id = get_user_id_filter(current_user)
-        _ensure_allowed_web_llm_provider(config.provider)
-        # In single-user mode, store the API key in the database
-        store_key = config.api_key if not is_multiuser_mode() else None
-        if not store_key:
-            store_key = await _reuse_provider_key_for_new_config(
-                provider=config.provider,
-                user_id=user_id,
-            )
-        if store_key and not is_multiuser_mode():
-            await _validate_llm_connection_or_raise(
-                provider=config.provider,
-                model=config.model,
-                api_key=store_key,
-                endpoint=config.endpoint,
-            )
-        config_id = await db.create_llm_config(
-            name=config.name,
-            provider=config.provider,
-            model=config.model,
-            endpoint=config.endpoint,
-            api_key=store_key,
-            user_id=user_id,
-        )
-        return {
-            "id": config_id,
-            "name": config.name,
-            "provider": config.provider,
-            "model": config.model,
-            "endpoint": config.endpoint,
-            "is_default": False,
-            "has_key": bool(store_key),
-        }
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error creating LLM config: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+    """[NO-LLM FORK] Retired endpoint — returns 410 Gone."""
+    raise HTTPException(status_code=410, detail=_LLM_DISABLED_DETAIL)
 
 
 @app.put("/api/llm-configs/{config_id}")
@@ -3150,53 +3174,8 @@ async def update_llm_config(
     config: LLMConfigUpdate,
     current_user: UserInfo = Depends(require_user),
 ):
-    """Update an existing LLM configuration"""
-    try:
-        user_id = get_user_id_filter(current_user)
-        if config.provider is not None:
-            _ensure_allowed_web_llm_provider(config.provider)
-        existing_config = await db.get_llm_config_by_id(config_id, user_id=user_id)
-        if not existing_config:
-            raise HTTPException(status_code=404, detail="Config not found")
-
-        # In single-user mode, store the API key in the database
-        store_key = config.api_key if not is_multiuser_mode() else None
-        validation_provider = config.provider or existing_config.get('provider')
-        validation_model = config.model if config.model is not None else existing_config.get('model')
-        validation_endpoint = config.endpoint if config.endpoint is not None else existing_config.get('endpoint')
-        validation_key = store_key or existing_config.get('api_key')
-        provider_changed = config.provider is not None and config.provider != existing_config.get('provider')
-        model_changed = config.model is not None and config.model != existing_config.get('model')
-        endpoint_changed = config.endpoint is not None and config.endpoint != existing_config.get('endpoint')
-        key_changed = bool(store_key)
-        if validation_key and not is_multiuser_mode() and (provider_changed or model_changed or endpoint_changed or key_changed):
-            await _validate_llm_connection_or_raise(
-                provider=validation_provider,
-                model=validation_model,
-                api_key=validation_key,
-                endpoint=validation_endpoint,
-            )
-        success = await db.update_llm_config(
-            config_id=config_id,
-            name=config.name,
-            provider=config.provider,
-            model=config.model,
-            endpoint=config.endpoint,
-            api_key=store_key,
-            user_id=user_id,
-        )
-        if success:
-            # Get updated config
-            updated = await db.get_llm_configs(user_id=user_id)
-            updated_config = next((c for c in updated if c["id"] == config_id), None)
-            return updated_config or {"id": config_id, "message": "Updated"}
-        else:
-            raise HTTPException(status_code=404, detail="Config not found")
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error updating LLM config: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+    """[NO-LLM FORK] Retired endpoint — returns 410 Gone."""
+    raise HTTPException(status_code=410, detail=_LLM_DISABLED_DETAIL)
 
 
 @app.delete("/api/llm-configs/{config_id}")
@@ -3204,19 +3183,8 @@ async def delete_llm_config(
     config_id: int,
     current_user: UserInfo = Depends(require_user),
 ):
-    """Delete an LLM configuration"""
-    try:
-        user_id = get_user_id_filter(current_user)
-        success = await db.delete_llm_config(config_id, user_id=user_id)
-        if success:
-            return {"message": "Config deleted successfully"}
-        else:
-            raise HTTPException(status_code=404, detail="Config not found")
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error deleting LLM config: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+    """[NO-LLM FORK] Retired endpoint — returns 410 Gone."""
+    raise HTTPException(status_code=410, detail=_LLM_DISABLED_DETAIL)
 
 
 @app.post("/api/llm-configs/{config_id}/set-default")
@@ -3224,19 +3192,8 @@ async def set_default_llm_config(
     config_id: int,
     current_user: UserInfo = Depends(require_user),
 ):
-    """Set an LLM configuration as the default"""
-    try:
-        user_id = get_user_id_filter(current_user)
-        success = await db.set_default_llm_config(config_id, user_id=user_id)
-        if success:
-            return {"message": "Default config set successfully"}
-        else:
-            raise HTTPException(status_code=404, detail="Config not found")
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error setting default config: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+    """[NO-LLM FORK] Retired endpoint — returns 410 Gone."""
+    raise HTTPException(status_code=410, detail=_LLM_DISABLED_DETAIL)
 
 
 @app.post("/api/llm-configs/validate")
@@ -3244,10 +3201,17 @@ async def validate_llm_config(
     config: LLMConfigValidate,
     current_user: UserInfo = Depends(require_user),
 ):
+    """[NO-LLM FORK] Retired endpoint — returns 410 Gone.
+
+    Previously this endpoint made a real test API call to OpenAI /
+    Anthropic / Google with a user-supplied key. That made the server
+    act as an LLM proxy, which contradicts the fork's stance. The body
+    below is the original upstream code, kept verbatim but unreachable
+    so future merges from markrussinovich/refchecker are low-conflict.
     """
-    Validate an LLM configuration by making a test API call.
-    Returns success or error message.
-    """
+    raise HTTPException(status_code=410, detail=_LLM_DISABLED_DETAIL)
+
+    # ── dead code below — kept for upstream merge compatibility ──
     _ensure_allowed_web_llm_provider(config.provider)
 
     # Map providers to their required packages
@@ -3530,7 +3494,7 @@ async def get_all_settings(current_user: UserInfo = Depends(require_user)):
                 "default": "",
                 "type": "text",
                 "label": "Cache Directory",
-                "description": "Directory for caching PDFs, extracted bibliographies, and LLM responses to speed up repeated checks",
+                "description": "Directory for caching PDFs, extracted bibliographies, and parsed reference data to speed up repeated checks",
                 "section": "Database"
             }
         
@@ -3950,14 +3914,15 @@ _STATIC_MODEL_FALLBACK = {
 
 @app.post("/api/llm-configs/models")
 async def list_llm_models(req: _ListModelsRequest, current_user: UserInfo = Depends(require_user)):
-    """Return the model list available to the given provider+key combo.
+    """[NO-LLM FORK] Retired endpoint — returns 410 Gone.
 
-    Tries the provider's live /models endpoint first (so users see whatever
-    they have access to, e.g. fine-tunes or new model IDs that aren't in
-    the codebase yet). Falls back to a curated static list when the live
-    lookup fails or isn't supported — the UI exposes the same field as a
-    free-text input too, so an unfamiliar model can always be typed in.
+    Previously hit api.openai.com / api.anthropic.com / generativelanguage.googleapis.com
+    with the user's key to list available models. Same proxy concern as
+    /api/llm-configs/validate. Body kept verbatim for upstream merge.
     """
+    raise HTTPException(status_code=410, detail=_LLM_DISABLED_DETAIL)
+
+    # ── dead code below — kept for upstream merge compatibility ──
     provider = (req.provider or "").lower().strip()
     if provider in ("gemini",):
         provider = "google"

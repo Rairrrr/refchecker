@@ -338,7 +338,7 @@ export default function StatusSection() {
     // Build status message based on state
     if (displayStatus === 'in_progress') {
       if (displayProcessedRefs > 0 && displayProcessedRefs >= displayTotalRefs && displayTotalRefs > 0) {
-        displayMessage = '正在完成编造检测…'
+        displayMessage = '正在完成存在性核查…'
       } else if (displayProcessedRefs > 0) {
         displayMessage = `已处理 ${displayProcessedRefs} / ${displayTotalRefs} 条引用…`
       } else if (displayTotalRefs > 0) {

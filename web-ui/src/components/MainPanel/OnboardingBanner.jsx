@@ -187,7 +187,7 @@ export default function OnboardingBanner({ onOpenSettings }) {
             isFirst
             title="下载离线数据库包（可选） · Download the offline database pack"
           >
-            可将核查速度提升 5–10 倍，并支持无需联网即可核查论文。
+            可将核查速度提升 5–10 倍。覆盖库内的论文优先走本地核查，未覆盖的仍需联网或显示「无法核实」。
             请打开{' '}
             <button
               type="button"
