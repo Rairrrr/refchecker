@@ -1,5 +1,9 @@
 """
-Wrapper around refchecker library with progress callbacks for real-time updates
+Wrapper around refchecker library with progress callbacks for real-time updates.
+
+The deferred hallucination phase has been removed for the no-LLM fork. Results
+still emit hallucination_assessment=None for frontend/database schema
+compatibility.
 """
 import sys
 import os
@@ -38,13 +42,8 @@ from refchecker.llm.base import create_llm_provider, ReferenceExtractor
 from refchecker.checkers.enhanced_hybrid_checker import EnhancedHybridReferenceChecker
 from refchecker.core.refchecker import ArxivReferenceChecker
 from refchecker.core.hallucination_policy import (
-    apply_hallucination_verdict,
-    build_hallucination_error_entry,
     count_raw_errors,
     has_real_raw_errors,
-    pre_screen_hallucination,
-    run_hallucination_check,
-    should_defer_likely_to_llm,
 )
 from refchecker.utils.arxiv_utils import download_arxiv_paper_pdf, get_arxiv_paper_by_id, get_bibtex_content
 from refchecker.utils.cache_utils import (
@@ -242,47 +241,53 @@ class ProgressRefChecker:
 
         # Initialize reference checker
         self.hallucination_verifier = None
-        try:
-            from refchecker.config.settings import HALLUCINATION_CAPABLE_PROVIDERS
-            from refchecker.llm.hallucination_verifier import LLMHallucinationVerifier
+        # Hard-disabled: this tool's no-LLM stance means we never construct
+        # the verifier, regardless of provider/cache_dir/env. The block below
+        # is kept verbatim (gated by ``if False``) for upstream merge
+        # compatibility — DO NOT delete. Removing it would create a divergent
+        # merge surface against markrussinovich/refchecker.
+        if False:  # pragma: no cover — intentionally dead code
+            try:
+                from refchecker.config.settings import HALLUCINATION_CAPABLE_PROVIDERS
+                from refchecker.llm.hallucination_verifier import LLMHallucinationVerifier
 
-            # Determine which provider to use for hallucination checking
-            if hallucination_provider:
-                h_provider = hallucination_provider
-                h_model = hallucination_model
-                h_api_key = hallucination_api_key
-                h_endpoint = hallucination_endpoint
-            elif llm_provider and llm_provider in HALLUCINATION_CAPABLE_PROVIDERS:
-                h_provider = llm_provider
-                h_model = llm_model
-                h_api_key = api_key
-                h_endpoint = endpoint
-            else:
-                h_provider = None
-                h_model = None
-                h_api_key = None
-                h_endpoint = None
+                # Determine which provider to use for hallucination checking
+                if hallucination_provider:
+                    h_provider = hallucination_provider
+                    h_model = hallucination_model
+                    h_api_key = hallucination_api_key
+                    h_endpoint = hallucination_endpoint
+                elif llm_provider and llm_provider in HALLUCINATION_CAPABLE_PROVIDERS:
+                    h_provider = llm_provider
+                    h_model = llm_model
+                    h_api_key = api_key
+                    h_endpoint = endpoint
+                else:
+                    h_provider = None
+                    h_model = None
+                    h_api_key = None
+                    h_endpoint = None
 
-            if h_provider or cache_dir:
-                verifier = LLMHallucinationVerifier(
-                    provider=h_provider,
-                    api_key=h_api_key,
-                    endpoint=h_endpoint,
-                    model=h_model,
-                )
-                verifier.cache_dir = cache_dir
-                if verifier.available or cache_dir:
-                    self.hallucination_verifier = verifier
-                    logger.info(
-                        'Hallucination verifier configured for web UI (provider=%s, model=%s, available=%s, key=%s, cache=%s)',
-                        verifier.provider,
-                        verifier.model,
-                        verifier.available,
-                        'present' if h_api_key else 'resolved-from-env' if verifier.available else 'missing',
-                        bool(cache_dir),
+                if h_provider or cache_dir:
+                    verifier = LLMHallucinationVerifier(
+                        provider=h_provider,
+                        api_key=h_api_key,
+                        endpoint=h_endpoint,
+                        model=h_model,
                     )
-        except Exception as e:
-            logger.debug(f'Hallucination verifier init failed: {e}')
+                    verifier.cache_dir = cache_dir
+                    if verifier.available or cache_dir:
+                        self.hallucination_verifier = verifier
+                        logger.info(
+                            'Hallucination verifier configured for web UI (provider=%s, model=%s, available=%s, key=%s, cache=%s)',
+                            verifier.provider,
+                            verifier.model,
+                            verifier.available,
+                            'present' if h_api_key else 'resolved-from-env' if verifier.available else 'missing',
+                            bool(cache_dir),
+                        )
+            except Exception as e:
+                logger.debug(f'Hallucination verifier init failed: {e}')
         # Web UI Semantic Scholar keys are supplied per request from the browser.
         ss_api_key = semantic_scholar_api_key
         if ss_api_key:
@@ -1390,15 +1395,6 @@ class ProgressRefChecker:
 
         return self.checker.verify_reference(reference)
 
-    def _standard_refcheck_for_hallucination(self, reference: Dict[str, Any]):
-        """Run the normal WebUI verifier for LLM-found metadata.
-
-        The shared hallucination policy expects the CLI tuple order
-        ``(errors, url, verified_data)``; WebUI's internal verifier returns
-        ``(verified_data, errors, url)``.
-        """
-        verified_data, errors, url = self._verify_reference(dict(reference))
-        return errors, url, verified_data
 
     def _check_reference_sync(self, reference: Dict[str, Any], index: int) -> Dict[str, Any]:
         """Synchronous version of reference checking for thread pool"""
@@ -1415,50 +1411,6 @@ class ProgressRefChecker:
             logger.error(f"Error checking reference {index}: {e}")
             return self._format_error_result(reference, index, e)
 
-    def _pre_screen_hallucination(
-        self, result: Dict[str, Any], reference: Dict[str, Any]
-    ) -> tuple:
-        """Run instant deterministic hallucination checks (no network/LLM).
-
-        Delegates to the shared ``pre_screen_hallucination`` in
-        hallucination_policy so all three code paths (CLI, Batch, WebUI)
-        use identical filtering and deterministic verdict logic.
-
-        Returns
-        -------
-        ('resolved', updated_result)
-            Deterministic verdict — apply immediately, no async task needed.
-        ('skip', None)
-            No hallucination check needed — leave result as-is.
-        ('needs_async', None)
-            Needs LLM and/or ArXiv version check — create async task.
-        """
-        auth_urls = result.get('authoritative_urls') or []
-        verified_url = auth_urls[0]['url'] if auth_urls else ''
-        error_entry = build_hallucination_error_entry(
-            result.get('_raw_errors', []), reference, verified_url=verified_url,
-        )
-        if error_entry is None:
-            return ('skip', None)
-
-        outcome, assessment = pre_screen_hallucination(error_entry)
-        if outcome == 'resolved':
-            if should_defer_likely_to_llm(assessment, verified_url):
-                # Defer to async LLM check instead of applying immediately
-                return ('needs_async', None)
-            updated = apply_hallucination_verdict(
-                result,
-                assessment,
-                reference=reference,
-                standard_refchecker=self._standard_refcheck_for_hallucination,
-                llm_client=self.hallucination_verifier,
-                web_searcher=getattr(self, 'web_searcher', None),
-            )
-            return ('resolved', updated)
-        elif outcome == 'skip':
-            return ('skip', None)
-        else:
-            return ('needs_async', None)
 
     @staticmethod
     def _compute_ref_stats(result: Dict[str, Any], is_complete: bool = True) -> Dict[str, int]:
@@ -1548,53 +1500,6 @@ class ProgressRefChecker:
         old_d = ProgressRefChecker._compute_ref_stats(old_result, is_complete=is_complete)
         return {k: new_d[k] - old_d.get(k, 0) for k in new_d}
 
-    def _run_hallucination_check_sync(self, result: Dict[str, Any], reference: Dict[str, Any]) -> Dict[str, Any]:
-        """Run hallucination check synchronously and return updated result.
-
-        Called from a thread pool *after* the initial result has already
-        been streamed to the UI, so the user sees the reference immediately.
-        Deterministic checks (author overlap, name order) are already handled
-        by _pre_screen_hallucination. ArXiv version-update normalization lives
-        in the shared EnhancedHybridReferenceChecker postprocess path.
-        """
-        auth_urls = result.get('authoritative_urls') or []
-        verified_url = auth_urls[0]['url'] if auth_urls else ''
-        error_entry = build_hallucination_error_entry(
-            result.get('_raw_errors', []), reference, verified_url=verified_url,
-        )
-        if error_entry is None:
-            return result
-
-        assessment = run_hallucination_check(
-            error_entry,
-            llm_client=self.hallucination_verifier,
-            web_searcher=getattr(self, 'web_searcher', None),
-        )
-        if not assessment:
-            return result
-
-        # Match single-paper CLI behaviour: when a ref has the
-        # "url references paper" pattern and the LLM says UNLIKELY,
-        # the CLI returns early without recording the ref as an error.
-        # Here we drop the assessment so the ref stays verified with
-        # no hallucination verdict — identical to the CLI path.
-        raw_errors = result.get('_raw_errors') or []
-        has_url_refs_paper = any(
-            'url references paper' in (e.get('error_details') or '').lower()
-            for e in raw_errors
-        )
-        if has_url_refs_paper and assessment.get('verdict') == 'UNLIKELY':
-            return result
-
-        result = apply_hallucination_verdict(
-            result,
-            assessment,
-            reference=reference,
-            standard_refchecker=self._standard_refcheck_for_hallucination,
-            llm_client=self.hallucination_verifier,
-            web_searcher=getattr(self, 'web_searcher', None),
-        )
-        return result
 
     async def _check_single_reference_with_limit(
         self,
@@ -1865,185 +1770,6 @@ class ProgressRefChecker:
         # This prevents the 'completed' event from arriving before final progress updates
         await asyncio.sleep(0.1)
 
-        # ── Deferred hallucination checks ──
-        # Run hallucination checks AFTER all refs are verified and streamed
-        # to the UI, so users see results immediately.
-        if self.hallucination_verifier:
-            # Collect refs that were deferred (real errors, not suggestion-only)
-            ha_candidates = [
-                (idx, results[idx], references[idx])
-                for idx in range(total_refs)
-                if results.get(idx) and has_real_raw_errors(results[idx].get('_raw_errors'))
-            ]
-            if ha_candidates:
-                debug_log(f"[TIMING] Running deferred hallucination checks for {len(ha_candidates)} refs")
-                await self.emit_progress("phase", {"message": "Running hallucination detection..."})
-
-                # ── Phase 1: deterministic pre-screen (instant, no network/LLM) ──
-                needs_async = []
-                for c_idx, c_result, c_ref in ha_candidates:
-                    outcome, resolved = self._pre_screen_hallucination(c_result, c_ref)
-                    if outcome == 'resolved':
-                        resolved['hallucination_check_pending'] = False
-                        # Adjust stats: subtract old contribution, add new
-                        d = self._compute_deferred_ref_deltas(resolved, c_result, is_complete=False)
-                        errors_count += d['errors_count']
-                        warnings_count += d['warnings_count']
-                        suggestions_count += d['suggestions_count']
-                        hallucination_count += d['hallucination_count']
-                        unverified_count += d['unverified_count']
-                        verified_count += d['verified_count']
-                        refs_verified += d['refs_verified']
-                        refs_with_errors += d['refs_with_errors']
-                        refs_with_warnings_only += d['refs_with_warnings_only']
-                        refs_with_suggestions_only += d['refs_with_suggestions_only']
-                        results[c_idx] = resolved
-                        await self.emit_progress("reference_result", resolved)
-                    elif outcome == 'skip':
-                        # No hallucination check needed — no stat change
-                        c_result['hallucination_check_pending'] = False
-                        await self.emit_progress("reference_result", c_result)
-                    else:
-                        # needs_async — will go to LLM/ArXiv pool
-                        needs_async.append((c_idx, c_result, c_ref))
-
-                det_count = len(ha_candidates) - len(needs_async)
-                if det_count:
-                    debug_log(f"[TIMING] {det_count} refs resolved deterministically, {len(needs_async)} need LLM/ArXiv")
-                    # Emit summary after deterministic phase so stats update in UI
-                    await self.emit_progress("summary_update", {
-                        "total_refs": total_refs,
-                        "processed_refs": checked_count,
-                        "errors_count": errors_count,
-                        "warnings_count": warnings_count,
-                        "suggestions_count": suggestions_count,
-                        "unverified_count": unverified_count,
-                        "hallucination_count": hallucination_count,
-                        "verified_count": verified_count,
-                        "refs_with_errors": refs_with_errors,
-                        "refs_with_warnings_only": refs_with_warnings_only,
-                        "refs_with_suggestions_only": refs_with_suggestions_only,
-                        "refs_verified": refs_verified,
-                        "progress_percent": round((checked_count / total_refs) * 100, 1),
-                    })
-
-                # ── Phase 2: async tasks for refs needing LLM/ArXiv (smaller pool) ──
-                if needs_async:
-                    # Mark only async refs as pending
-                    for c_idx, c_result, _c_ref in needs_async:
-                        c_result['hallucination_check_pending'] = True
-                        await self.emit_progress("reference_result", c_result)
-
-                    ha_tasks = []
-                    for c_idx, c_result, c_ref in needs_async:
-                        ha_task = asyncio.create_task(
-                            asyncio.wait_for(
-                                loop.run_in_executor(
-                                    None, self._run_hallucination_check_sync, c_result, c_ref
-                                ),
-                                timeout=150.0,
-                            ),
-                            name=f"hallucination-{c_idx}",
-                        )
-                        ha_tasks.append((c_idx, ha_task))
-
-                    ha_pending = {t for _, t in ha_tasks}
-                    ha_task_to_idx = {t: i for i, t in ha_tasks}
-
-                    while ha_pending:
-                        try:
-                            await self._check_cancelled()
-                        except asyncio.CancelledError:
-                            for t in ha_pending:
-                                t.cancel()
-                            raise
-
-                        ha_done, ha_pending = await asyncio.wait(
-                            ha_pending, return_when=asyncio.FIRST_COMPLETED
-                        )
-
-                        for ha_task in ha_done:
-                            ha_idx = ha_task_to_idx[ha_task]
-                            old_result = results.get(ha_idx, {})
-
-                            try:
-                                updated = ha_task.result()
-                            except Exception as ha_err:
-                                logger.debug(f"Hallucination check failed for ref {ha_idx + 1}: {ha_err}")
-                                # Clear pending flag — no stat change since result unchanged
-                                if results.get(ha_idx):
-                                    results[ha_idx]['hallucination_check_pending'] = False
-                                    await self.emit_progress("reference_result", results[ha_idx])
-                                    await self.emit_progress("summary_update", {
-                                        "total_refs": total_refs,
-                                        "processed_refs": checked_count,
-                                        "errors_count": errors_count,
-                                        "warnings_count": warnings_count,
-                                        "suggestions_count": suggestions_count,
-                                        "unverified_count": unverified_count,
-                                        "hallucination_count": hallucination_count,
-                                        "verified_count": verified_count,
-                                        "refs_with_errors": refs_with_errors,
-                                        "refs_with_warnings_only": refs_with_warnings_only,
-                                        "refs_with_suggestions_only": refs_with_suggestions_only,
-                                        "refs_verified": refs_verified,
-                                        "progress_percent": round((checked_count / total_refs) * 100, 1),
-                                    })
-                                continue
-
-                            updated['hallucination_check_pending'] = False
-
-                            # Adjust stats: subtract old contribution, add new
-                            d = self._compute_deferred_ref_deltas(updated, old_result, is_complete=False)
-                            errors_count += d['errors_count']
-                            warnings_count += d['warnings_count']
-                            suggestions_count += d['suggestions_count']
-                            hallucination_count += d['hallucination_count']
-                            unverified_count += d['unverified_count']
-                            verified_count += d['verified_count']
-                            refs_verified += d['refs_verified']
-                            refs_with_errors += d['refs_with_errors']
-                            refs_with_warnings_only += d['refs_with_warnings_only']
-                            refs_with_suggestions_only += d['refs_with_suggestions_only']
-
-                            results[ha_idx] = updated
-                            # Emit ref update and summary so the UI updates progressively.
-                            await self.emit_progress("reference_result", updated)
-                            await self.emit_progress("summary_update", {
-                                "total_refs": total_refs,
-                                "processed_refs": checked_count,
-                                "errors_count": errors_count,
-                                "warnings_count": warnings_count,
-                                "suggestions_count": suggestions_count,
-                                "unverified_count": unverified_count,
-                                "hallucination_count": hallucination_count,
-                                "verified_count": verified_count,
-                                "refs_with_errors": refs_with_errors,
-                                "refs_with_warnings_only": refs_with_warnings_only,
-                                "refs_with_suggestions_only": refs_with_suggestions_only,
-                                "refs_verified": refs_verified,
-                                "progress_percent": round((checked_count / total_refs) * 100, 1),
-                            })
-                            await asyncio.sleep(0)
-
-                # Emit a final summary_update after all hallucination checks complete
-                await self.emit_progress("summary_update", {
-                    "total_refs": total_refs,
-                    "processed_refs": checked_count,
-                    "errors_count": errors_count,
-                    "warnings_count": warnings_count,
-                    "suggestions_count": suggestions_count,
-                    "unverified_count": unverified_count,
-                    "hallucination_count": hallucination_count,
-                    "verified_count": verified_count,
-                    "refs_with_errors": refs_with_errors,
-                    "refs_with_warnings_only": refs_with_warnings_only,
-                    "refs_with_suggestions_only": refs_with_suggestions_only,
-                    "refs_verified": refs_verified,
-                    "progress_percent": round((checked_count / total_refs) * 100, 1),
-                })
-
-                debug_log(f"[TIMING] Hallucination checks completed in {time.time() - total_time - start_time:.3f}s")
 
         # Clean up _raw_errors from final results (internal field)
         for idx in range(total_refs):
