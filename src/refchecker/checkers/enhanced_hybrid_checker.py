@@ -852,7 +852,13 @@ class EnhancedHybridReferenceChecker:
         """
         last_crossref_result = None
         last_openalex_result = None
-        
+
+        # Pre-compute the identity-resolver payload once. Used by both the
+        # SS-first happy path (I2 gate below) and the fan-out loop further
+        # down. Cheap (string copies + DOI/arxiv ID extraction), so doing it
+        # eagerly is fine even when SS short-circuits the request.
+        cited_for_resolver = self._build_cited_for_resolver(reference)
+
         # Try Semantic Scholar first — it succeeds ~92% of the time.
         # Skip SS when the local DB (233M papers) already returned not_found:
         # if it's not in the DB, it's almost certainly not on the SS API either,
@@ -862,7 +868,24 @@ class EnhancedHybridReferenceChecker:
             verified_data, errors, url, success, failure_type, failure_detail = self._try_api('semantic_scholar', self.semantic_scholar, reference)
             if success:
                 if self._is_data_complete(verified_data, reference):
-                    return (verified_data, errors, url), {}
+                    # I2: previously the SS-first happy path returned on the
+                    # `_is_data_complete` shape check alone, bypassing the
+                    # IdentityResolver gate that the fan-out applies to every
+                    # candidate. The 39-ref baseline showed wrong-paper risks
+                    # on this path (a candidate with the right shape but
+                    # mismatched first author / title can leak through).
+                    # Now the gate runs here too: on rejection we fall through
+                    # to the fan-out so a different source gets a chance,
+                    # instead of returning a confidently-wrong match.
+                    if self._is_identity_acceptable(cited_for_resolver, verified_data):
+                        return (verified_data, errors, url), {}
+                    with self._api_time_lock:
+                        self._identity_rejected_count += 1
+                    logger.debug(
+                        "Enhanced Hybrid: SS returned a complete candidate "
+                        "but IdentityResolver rejected it; falling through "
+                        "to fan-out so other sources get a chance"
+                    )
             elif failure_type not in ('none', 'not_found'):
                 failed_apis.append({
                     'name': 'semantic_scholar',
@@ -916,7 +939,8 @@ class EnhancedHybridReferenceChecker:
             # matches (and short-circuits to None for non-Chinese refs anyway).
             priority = ['crossref', 'openalex', 'dblp', 'acl_anthology', 'cn_papers']
 
-            cited_for_resolver = self._build_cited_for_resolver(reference)
+            # cited_for_resolver is pre-computed at the top of this function
+            # (I2: shared between SS-first gate and fan-out loop).
             # ThreadPoolExecutor is used directly (not via ``with``) so we can
             # cancel pending futures the moment we find an acceptable hit,
             # then shut the pool down without waiting on cancelled work.
