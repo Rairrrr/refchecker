@@ -48,6 +48,10 @@ def hybrid_checker():
 def test_concurrent_429_does_not_pollute_other_threads(semantic_scholar_checker):
     from refchecker.core.identity_resolver import get_default_resolver
 
+    # Prime the module-level default resolver before the threaded work.
+    # First call lazy-loads the RapidFuzz import path inside _evaluate_candidate;
+    # we don't want that one-time cost to show up inside the concurrent
+    # mock loop (it would inflate per-thread latency and could hide pollution).
     get_default_resolver()
     worker_state = threading.local()
     paper = {
@@ -114,6 +118,9 @@ def test_session_is_thread_local(semantic_scholar_checker):
 def test_fallback_cancels_pending_futures_on_first_acceptable(hybrid_checker):
     from refchecker.core.identity_resolver import get_default_resolver
 
+    # Prime the module-level default resolver (see sister test). First-call
+    # lazy imports must not count toward the < 0.5 s wall-clock budget below,
+    # otherwise the timing assert could flake on cold cache.
     get_default_resolver()
     release_slow_sources = threading.Event()
     completed_slow_sources = []
@@ -173,6 +180,11 @@ def test_fallback_cancels_pending_futures_on_first_acceptable(hybrid_checker):
         assert verified_data["externalIds"]["DOI"] == reference["doi"]
         assert errors == []
         assert url == "https://doi.org/10.5555/fast.1"
+        # Wall-clock budget: the fast checker sleeps 50 ms; slow ones wait up to 3 s.
+        # Anything under 500 ms proves we stopped waiting on slow futures once the
+        # first acceptable result arrived. Raise this ceiling (e.g. to 1.0) if CI
+        # runners ever flake here — the structural check below (cancel_calls +
+        # completed_slow_sources) is the real correctness guarantee.
         assert elapsed < 0.5
         assert cancel_calls
         assert completed_slow_sources == []

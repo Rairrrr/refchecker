@@ -29,6 +29,7 @@ import logging
 import random
 import re
 import html
+import threading
 from typing import Dict, List, Tuple, Optional, Any, Union
 from refchecker.utils.doi_utils import extract_doi_from_url, is_valid_doi_format
 from refchecker.utils.url_utils import construct_semantic_scholar_url
@@ -63,11 +64,20 @@ class NonArxivReferenceChecker:
         
         if api_key:
             self.headers["x-api-key"] = api_key
-        
-        # Use a persistent session for connection reuse (TCP/TLS pooling)
-        self._session = requests.Session()
-        self._session.headers.update(self.headers)
-        
+
+        # Per-thread state container.
+        #
+        # The checker instance is shared across worker threads inside
+        # ``EnhancedHybridReferenceChecker`` (Semantic Scholar fans out to
+        # multiple references concurrently). Storing the ``requests.Session``
+        # and API-failure flags on ``self`` would let one thread's 429 backoff
+        # poison another thread's view of state, and the per-call reset in
+        # ``verify_reference`` would race with helpers still running in other
+        # threads. ``threading.local`` gives every worker its own session
+        # (preserving TCP/TLS connection pooling per thread) plus its own
+        # failure flag, while keeping all public method signatures intact.
+        self._tls = threading.local()
+
         # Rate limiting parameters
         # Without an API key, the public SS endpoint shares a global rate
         # pool that's frequently hot; with a key you get ~1 RPS guaranteed.
@@ -76,15 +86,52 @@ class NonArxivReferenceChecker:
         self.max_retries = 5  # Try harder before giving up on the API
         self.backoff_factor = 2.0  # True exponential backoff (1.5, 3, 6, 12, 24)
         self.max_wait_seconds = 30.0  # Cap a single wait to avoid hangs
-        
-        # Track API failures for Enhanced Hybrid Checker
-        self._api_failed = False
-        self._failure_reason = None
-        
+
         # ArXiv rate limiter for version checks
         self.arxiv_rate_limiter = ArXivRateLimiter.get_instance()
         self.arxiv_abs_url = "https://arxiv.org/abs"
         self.arxiv_timeout = 30
+
+    @property
+    def _session(self) -> requests.Session:
+        """Return this thread's ``requests.Session``, creating it on first use.
+
+        A shared session across threads is technically safe for ``requests``
+        but causes contention on the connection pool and tangles per-thread
+        retry/backoff state. Giving each thread its own session keeps
+        connection reuse local to the worker that opened the connection.
+        """
+        session = getattr(self._tls, 'session', None)
+        if session is None:
+            session = requests.Session()
+            session.headers.update(self.headers)
+            self._tls.session = session
+        return session
+
+    @property
+    def _api_failed(self) -> bool:
+        """Whether the most recent ``verify_reference`` call on this thread
+        hit a retryable API failure (rate limit, timeout, network error).
+
+        Per-thread so that one worker's 429 doesn't poison another worker's
+        view of state during a concurrent fan-out.
+        """
+        return getattr(self._tls, 'api_failed', False)
+
+    @_api_failed.setter
+    def _api_failed(self, value: bool) -> None:
+        self._tls.api_failed = bool(value)
+
+    @property
+    def _failure_reason(self) -> Optional[str]:
+        """Human-readable reason for the most recent failure on this thread,
+        or ``None`` if the last call succeeded or hasn't been made yet.
+        """
+        return getattr(self._tls, 'failure_reason', None)
+
+    @_failure_reason.setter
+    def _failure_reason(self, value: Optional[str]) -> None:
+        self._tls.failure_reason = value
     
     def _compute_429_wait_seconds(self, response: Any, attempt: int) -> float:
         """Compute backoff wait for a 429 Too Many Requests response.

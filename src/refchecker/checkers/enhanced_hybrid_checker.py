@@ -741,14 +741,83 @@ class EnhancedHybridReferenceChecker:
 
         return result
 
+    def _build_cited_for_resolver(self, reference: Dict[str, Any]) -> Dict[str, Any]:
+        """Build the cited-reference payload that ``is_acceptable_candidate``
+        expects (title/authors/year/doi/arxiv_id/venue).
+
+        ``reference`` may carry the DOI in either ``doi`` or inside ``url``;
+        the resolver only cares about ``doi``/``arxiv_id`` for short-circuit
+        accepts, so it's fine if either is missing.
+        """
+        from refchecker.utils.doi_utils import extract_doi_from_url
+        from refchecker.utils.url_utils import extract_arxiv_id_from_url
+
+        doi = reference.get('doi')
+        if not doi:
+            for url_field in ('url', 'cited_url'):
+                candidate = reference.get(url_field) or ''
+                if candidate:
+                    doi = extract_doi_from_url(candidate)
+                    if doi:
+                        break
+
+        arxiv_id = None
+        for url_field in ('url', 'cited_url', 'venue'):
+            candidate = reference.get(url_field) or ''
+            if candidate:
+                arxiv_id = extract_arxiv_id_from_url(candidate)
+                if arxiv_id:
+                    break
+
+        return {
+            'title': reference.get('title') or '',
+            'authors': reference.get('authors') or [],
+            'year': reference.get('year'),
+            'venue': reference.get('venue') or reference.get('journal') or '',
+            'doi': doi,
+            'arxiv_id': arxiv_id,
+        }
+
+    def _is_identity_acceptable(
+        self,
+        cited_for_resolver: Dict[str, Any],
+        verified_data: Optional[Dict[str, Any]],
+    ) -> bool:
+        """Run the identity resolver over a candidate verified_data payload.
+
+        Returns False (without raising) on import errors, malformed
+        candidates, or any exception in the resolver — those should not
+        bring down parallel fallback; they just mean "treat as unacceptable
+        and continue waiting on the other sources".
+        """
+        if not isinstance(verified_data, dict):
+            return False
+        try:
+            from refchecker.core.identity_resolver import is_acceptable_candidate
+            decision = is_acceptable_candidate(cited_for_resolver, verified_data)
+            return bool(decision.accepted)
+        except Exception as exc:  # pragma: no cover — defensive
+            logger.debug(
+                f"Enhanced Hybrid: identity resolver raised {exc!r}; "
+                f"treating candidate as unacceptable"
+            )
+            return False
+
     def _verify_non_arxiv_parallel(self, reference, failed_apis, attempted_apis, skip_ss: bool = False):
         """Try Semantic Scholar first (highest hit rate), then fallback APIs in parallel.
-        
+
         Returns (result, incomplete_results) where result is a complete
         (verified_data, errors, url) tuple or None, and incomplete_results
         is a dict of {'crossref': ..., 'openalex': ...} for Phase 3 fallback.
         incomplete_results are kept as local variables to avoid thread-safety
         issues when multiple threads share the same checker instance.
+
+        Fallback orchestration uses ``concurrent.futures.as_completed`` so
+        the first acceptable result (identity-resolver-approved) wins; we
+        cancel pending futures and return without waiting on slower sources.
+        Source priority (crossref > openalex > dblp > acl_anthology >
+        cn_papers) is only used as a tiebreaker for the "no acceptable
+        result" path.
         """
         last_crossref_result = None
         last_openalex_result = None
@@ -786,38 +855,148 @@ class EnhancedHybridReferenceChecker:
             fallback_apis.append(('cn_papers', self.cn_papers))
 
         if fallback_apis:
-            logger.debug(f"Enhanced Hybrid: SS failed, launching {len(fallback_apis)} fallback APIs in parallel")
-            futures = {}
-            with ThreadPoolExecutor(max_workers=len(fallback_apis), thread_name_prefix="HybridAPI") as pool:
-                for api_name, api_instance in fallback_apis:
-                    self._append_attempted_api(attempted_apis, api_name)
-                    futures[api_name] = pool.submit(
-                        self._try_api, api_name, api_instance, reference)
-            
+            # Stop-on-first-acceptable parallel orchestration.
+            #
+            # Previous behavior: submit() all fallback APIs, then iterate
+            # ``futures[name].result()`` in a fixed priority order. Because
+            # ``.result()`` is blocking, a slow CrossRef delayed an
+            # already-arrived OpenAlex hit; and we never cancelled pending
+            # futures even after a clearly-acceptable answer.
+            #
+            # New behavior: as_completed() yields futures in completion
+            # order. For each, we run the result through the identity
+            # resolver (the same one used by individual checkers) plus the
+            # local data-completeness check. The FIRST acceptable result
+            # wins — pending futures are cancelled and we return.
+            #
+            # Priority order ('crossref' > 'openalex' > ...) is preserved
+            # only as a deterministic tiebreaker for the "no acceptable
+            # result" path: we still keep last_crossref_result /
+            # last_openalex_result for Phase 3 to consume, and dblp /
+            # acl_anthology / cn_papers retain their relative weight when
+            # we have to pick a best-of-incomplete fallback.
+            logger.debug(
+                f"Enhanced Hybrid: SS failed, launching {len(fallback_apis)} "
+                f"fallback APIs in parallel (stop on first acceptable)"
+            )
+            api_instance_lookup = dict(fallback_apis)
             # cn_papers last: generic stack already covers DOI-bearing Chinese
             # papers via CrossRef; cn_papers only kicks in when nothing else
             # matches (and short-circuits to None for non-Chinese refs anyway).
             priority = ['crossref', 'openalex', 'dblp', 'acl_anthology', 'cn_papers']
-            for api_name in priority:
-                if api_name not in futures:
-                    continue
-                verified_data, errors, url, success, failure_type, failure_detail = futures[api_name].result()
-                if not success and failure_type not in ('none', 'not_found'):
-                    api_inst = dict(fallback_apis)[api_name]
-                    failed_apis.append({
-                        'name': api_name,
-                        'instance': api_inst,
-                        'failure_type': failure_type,
-                        'failure_detail': failure_detail,
-                        'active': True,
-                    })
-                if success:
-                    if self._is_data_complete(verified_data, reference):
-                        return (verified_data, errors, url), {}
+
+            cited_for_resolver = self._build_cited_for_resolver(reference)
+            # ThreadPoolExecutor is used directly (not via ``with``) so we can
+            # cancel pending futures the moment we find an acceptable hit,
+            # then shut the pool down without waiting on cancelled work.
+            pool = ThreadPoolExecutor(
+                max_workers=len(fallback_apis),
+                thread_name_prefix="HybridAPI",
+            )
+            try:
+                future_to_name = {}
+                for api_name, api_instance in fallback_apis:
+                    self._append_attempted_api(attempted_apis, api_name)
+                    future_to_name[pool.submit(
+                        self._try_api, api_name, api_instance, reference
+                    )] = api_name
+
+                accepted_result = None
+                # complete_but_unacceptable holds (api_name, payload) tuples
+                # for successes that passed _is_data_complete but failed the
+                # identity resolver. Used to fall back to a "best non-rejected
+                # candidate" when no source delivered an acceptable hit.
+                complete_but_unacceptable: List[Tuple[str, Tuple]] = []
+
+                for future in as_completed(future_to_name):
+                    api_name = future_to_name[future]
+                    if future.cancelled():
+                        # Cancelled before it could run — nothing to record.
+                        continue
+                    try:
+                        verified_data, errors, url, success, failure_type, failure_detail = future.result()
+                    except Exception as exc:
+                        # _try_api shouldn't raise (it catches everything), but
+                        # be defensive: log and treat as 'other' failure.
+                        logger.debug(
+                            f"Enhanced Hybrid: {api_name} future raised: {exc}"
+                        )
+                        failed_apis.append({
+                            'name': api_name,
+                            'instance': api_instance_lookup[api_name],
+                            'failure_type': 'other',
+                            'failure_detail': self._format_failure_detail(
+                                api_name, 'other', str(exc) or None,
+                            ),
+                            'active': True,
+                        })
+                        continue
+
+                    if not success and failure_type not in ('none', 'not_found'):
+                        failed_apis.append({
+                            'name': api_name,
+                            'instance': api_instance_lookup[api_name],
+                            'failure_type': failure_type,
+                            'failure_detail': failure_detail,
+                            'active': True,
+                        })
+                        continue
+
+                    if not success:
+                        continue
+
+                    # We have a successful API result. Decide whether it's
+                    # acceptable: data must be complete AND identity-resolved.
+                    payload = (verified_data, errors, url)
+                    if not self._is_data_complete(verified_data, reference):
+                        if api_name == 'crossref':
+                            last_crossref_result = payload
+                        elif api_name == 'openalex':
+                            last_openalex_result = payload
+                        continue
+
+                    if self._is_identity_acceptable(cited_for_resolver, verified_data):
+                        accepted_result = payload
+                        break
+
+                    # Complete data, but identity resolver rejected. Save for
+                    # the tiebreaker step (preferred sources first).
+                    complete_but_unacceptable.append((api_name, payload))
                     if api_name == 'crossref':
-                        last_crossref_result = (verified_data, errors, url)
+                        last_crossref_result = payload
                     elif api_name == 'openalex':
-                        last_openalex_result = (verified_data, errors, url)
+                        last_openalex_result = payload
+
+                if accepted_result is not None:
+                    # Cancel anything still pending and return immediately.
+                    for pending_future, pending_name in future_to_name.items():
+                        if pending_future is future:
+                            continue
+                        if not pending_future.done():
+                            pending_future.cancel()
+                    return accepted_result, {}
+
+                # No acceptable result. If something passed completeness but
+                # failed identity, prefer the priority-ordered first. We do
+                # NOT return it as the final answer here (existing behavior
+                # only returned data-complete + good results in the parallel
+                # block); incomplete/unaccepted results still flow into
+                # last_crossref_result / last_openalex_result for Phase 3.
+                if complete_but_unacceptable:
+                    complete_by_name = dict(complete_but_unacceptable)
+                    for preferred in priority:
+                        if preferred in complete_by_name:
+                            logger.debug(
+                                f"Enhanced Hybrid: no source produced an "
+                                f"acceptable candidate; best non-rejected "
+                                f"by priority was {preferred}"
+                            )
+                            break
+            finally:
+                # wait=False so cancelled futures don't hold us up; running
+                # futures will still finish in the background (the pool
+                # cleans up its threads either way).
+                pool.shutdown(wait=False)
 
         arxiv_title_result = self._try_arxiv_title_search(reference, attempted_apis)
         if arxiv_title_result is not None:
