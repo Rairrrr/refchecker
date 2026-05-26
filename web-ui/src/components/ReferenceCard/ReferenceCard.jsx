@@ -355,6 +355,26 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
       ? [{ type: 'verified_url', url: reference.cited_url }]
       : []
 
+  // Pick the most authoritative URL for "数据库显示" diff rows so users can
+  // click through and verify the source actually says what we claim it does.
+  // Priority follows source authority: DOI > arxiv > publisher landing pages
+  // > verified-via-cited-URL > whatever else we have. Returns null if the
+  // reference is unverified / hallucinated (no source to attribute to).
+  const primarySourceUrl = (() => {
+    if (!displayUrls?.length) return null
+    const byType = (t) => displayUrls.find(u => u.type === t)?.url
+    return (
+      byType('doi') ||
+      byType('arxiv') ||
+      byType('semantic_scholar') ||
+      byType('openalex') ||
+      byType('openreview') ||
+      byType('verified_url') ||
+      displayUrls[0]?.url ||
+      null
+    )
+  })()
+
   const recheckWarnings = (reference.errors || [])
     .filter(issue => issue.warning_type && !issue.error_type)
     .map(issue => ({
@@ -368,8 +388,11 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
     .filter(() => !foundMetadataMatchesCitation)
 
   // Cited/source-says micro-row: caption-upper label, mono value, hanging
-  // under the parent message. Reused by warnings and errors.
-  const renderDiffRow = (label, value) => (
+  // under the parent message. Reused by warnings and errors. Optional
+  // sourceUrl tail-appends a small ↗ link so the user can verify the
+  // source actually says what we claim — passed only for "数据库显示"
+  // rows, never for "你的引用" rows.
+  const renderDiffRow = (label, value, sourceUrl = null) => (
     <div className="flex" style={{ gap: 'var(--space-sm)', marginTop: 'var(--space-xxs)' }}>
       <span
         className="editorial-caption-upper flex-shrink-0"
@@ -379,6 +402,29 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
       </span>
       <span className="mono flex-1 min-w-0" style={{ color: 'var(--color-ink)', fontSize: 'var(--type-body-sm)' }}>
         <CollapsibleText text={value} />
+        {sourceUrl && (
+          <a
+            href={sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={handleExternalClick(sourceUrl)}
+            title="查看权威源数据"
+            aria-label="查看权威源数据"
+            style={{
+              marginLeft: 'var(--space-xs)',
+              color: 'var(--color-muted)',
+              textDecoration: 'none',
+              fontSize: 'var(--type-caption)',
+              display: 'inline-block',
+              verticalAlign: 'baseline',
+              transition: 'color 0.15s ease',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--color-primary)' }}
+            onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--color-muted)' }}
+          >
+            ↗
+          </a>
+        )}
       </span>
     </div>
   )
@@ -811,7 +857,7 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
                           <span style={{ color: 'var(--color-body)', fontSize: 'var(--type-body)' }}>{warningText}</span>
                         </div>
                         {(parsedDetails?.cited || warning.cited_value) && renderDiffRow('你的引用', parsedDetails?.cited || warning.cited_value)}
-                        {(parsedDetails?.actual || warning.actual_value) && renderDiffRow('数据库显示', parsedDetails?.actual || warning.actual_value)}
+                        {(parsedDetails?.actual || warning.actual_value) && renderDiffRow('数据库显示', parsedDetails?.actual || warning.actual_value, primarySourceUrl)}
                       </div>
                     </div>
                   </div>
@@ -856,7 +902,7 @@ const ReferenceCard = memo(function ReferenceCard({ reference, index, displayInd
                           </span>
                         </div>
                         {(parsedDetails?.cited || error.cited_value) && renderDiffRow('你的引用', parsedDetails?.cited || error.cited_value)}
-                        {(parsedDetails?.actual || error.actual_value) && renderDiffRow('数据库显示', parsedDetails?.actual || error.actual_value)}
+                        {(parsedDetails?.actual || error.actual_value) && renderDiffRow('数据库显示', parsedDetails?.actual || error.actual_value, primarySourceUrl)}
                       </div>
                     </div>
                   </div>
