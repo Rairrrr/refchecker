@@ -18,7 +18,8 @@ from __future__ import annotations
 
 import logging
 import threading
-from concurrent.futures import CancelledError
+import time
+from concurrent.futures import CancelledError, Future
 from unittest.mock import MagicMock, patch
 
 from refchecker.checkers.enhanced_hybrid_checker import EnhancedHybridReferenceChecker
@@ -266,13 +267,11 @@ def test_f08_arxiv_parallel_future_cancellation_does_not_crash():
     # the for-loop will call .result() (which raises) on each.
     # The F-08 try/except must catch and convert both into failed_apis
     # entries instead of letting them propagate.
-    cancelled_future = MagicMock()
-    cancelled_future.cancelled.return_value = False
-    cancelled_future.result.side_effect = CancelledError()
+    cancelled_future = Future()
+    cancelled_future.set_exception(CancelledError())
 
-    broken_future = MagicMock()
-    broken_future.cancelled.return_value = False
-    broken_future.result.side_effect = RuntimeError('synthetic boom')
+    broken_future = Future()
+    broken_future.set_exception(RuntimeError('synthetic boom'))
 
     fake_futures = {
         'arxiv_citation': cancelled_future,
@@ -302,6 +301,9 @@ def test_f08_arxiv_parallel_future_cancellation_does_not_crash():
             submitted.append(name)
             return fake_futures.get(name)
 
+        def shutdown(self, *args, **kwargs):
+            pass
+
     failed_apis: list = []
     attempted_apis: list = []
 
@@ -330,6 +332,112 @@ def test_f08_arxiv_parallel_future_cancellation_does_not_crash():
     for entry in failed_apis:
         assert entry['failure_type'] == 'other'
         assert entry.get('active') is True
+
+
+def test_i9_arxiv_parallel_fast_returns_safe_semantic_scholar_match():
+    checker = _make_minimal_checker()
+    release_arxiv = threading.Event()
+
+    class _SlowArxivChecker:
+        def extract_arxiv_id(self, reference):
+            return '1234.56789', None
+
+        def verify_reference(self, reference):
+            release_arxiv.wait(3)
+            return (
+                {
+                    'title': 'Authoritative ArXiv Result',
+                    'authors': [{'name': 'Ada Lovelace'}],
+                    'year': 2024,
+                },
+                [],
+                'https://arxiv.org/abs/1234.56789',
+            )
+
+    class _FastSemanticScholarChecker:
+        def verify_reference(self, reference):
+            return (
+                {
+                    'title': 'Fast Semantic Scholar Result',
+                    'authors': [{'name': 'Ada Lovelace'}],
+                    'year': 2024,
+                    'externalIds': {'ArXiv': '1234.56789'},
+                },
+                [],
+                'https://semanticscholar.org/paper/safe',
+            )
+
+        def get_venue_from_paper_data(self, paper_data):
+            return None
+
+    checker.arxiv_citation = _SlowArxivChecker()
+    checker.semantic_scholar = _FastSemanticScholarChecker()
+    reference = {
+        'title': 'Fast Semantic Scholar Result',
+        'authors': ['Ada Lovelace'],
+        'year': 2024,
+        'url': 'https://arxiv.org/abs/1234.56789',
+    }
+
+    try:
+        start = time.perf_counter()
+        result = checker._verify_arxiv_parallel(reference, [], [])
+        elapsed = time.perf_counter() - start
+    finally:
+        release_arxiv.set()
+
+    assert result[0]['title'] == 'Fast Semantic Scholar Result'
+    assert elapsed < 0.5
+
+
+def test_i9_arxiv_parallel_waits_when_semantic_scholar_has_title_error():
+    checker = _make_minimal_checker()
+
+    class _AuthoritativeArxivChecker:
+        def extract_arxiv_id(self, reference):
+            return '1234.56789', None
+
+        def verify_reference(self, reference):
+            time.sleep(0.05)
+            return (
+                {
+                    'title': 'Authoritative ArXiv Result',
+                    'authors': [{'name': 'Ada Lovelace'}],
+                    'year': 2024,
+                    'externalIds': {'ArXiv': '1234.56789'},
+                },
+                [],
+                'https://arxiv.org/abs/1234.56789',
+            )
+
+    class _UnsafeSemanticScholarChecker:
+        def verify_reference(self, reference):
+            return (
+                {
+                    'title': 'Unsafe Semantic Scholar Result',
+                    'authors': [{'name': 'Ada Lovelace'}],
+                    'year': 2024,
+                    'externalIds': {'ArXiv': '1234.56789'},
+                },
+                [{'error_type': 'title', 'error_details': 'title mismatch'}],
+                'https://semanticscholar.org/paper/unsafe',
+            )
+
+        def get_venue_from_paper_data(self, paper_data):
+            return None
+
+    checker.arxiv_citation = _AuthoritativeArxivChecker()
+    checker.semantic_scholar = _UnsafeSemanticScholarChecker()
+    reference = {
+        'title': 'Authoritative ArXiv Result',
+        'authors': ['Ada Lovelace'],
+        'year': 2024,
+        'url': 'https://arxiv.org/abs/1234.56789',
+    }
+
+    result = checker._verify_arxiv_parallel(reference, [], [])
+
+    assert result[0]['title'] == 'Authoritative ArXiv Result'
 
 
 # ═════════════════════════════════════════════════════════════════════

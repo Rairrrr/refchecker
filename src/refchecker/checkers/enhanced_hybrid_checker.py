@@ -27,6 +27,7 @@ Usage:
 
 import logging
 import random
+import re
 import requests
 import threading
 import time
@@ -624,6 +625,42 @@ class EnhancedHybridReferenceChecker:
                 return True
         return False
 
+    @staticmethod
+    def _normalize_arxiv_id_for_compare(arxiv_id: Any) -> str:
+        return re.sub(r'v\d+$', '', str(arxiv_id or '').strip().rstrip('.'), flags=re.IGNORECASE).lower()
+
+    def _semantic_scholar_arxiv_fast_path_ok(
+        self,
+        reference: Dict[str, Any],
+        verified_data: Optional[Dict[str, Any]],
+        errors: Optional[List[Dict[str, Any]]],
+    ) -> bool:
+        """Return True when SS safely confirmed an explicit ArXiv citation."""
+        if not verified_data:
+            return False
+
+        blocking_error_types = {'title', 'arxiv_id', 'unverified'}
+        if any(error.get('error_type') in blocking_error_types for error in (errors or [])):
+            return False
+
+        if not self.arxiv_citation or not hasattr(self.arxiv_citation, 'extract_arxiv_id'):
+            return False
+        cited_arxiv_id, _ = self.arxiv_citation.extract_arxiv_id(reference)
+        if not cited_arxiv_id:
+            return False
+
+        external_ids = verified_data.get('externalIds') or {}
+        if not isinstance(external_ids, dict):
+            return False
+        found_arxiv_id = external_ids.get('ArXiv') or external_ids.get('arxiv')
+        if not found_arxiv_id:
+            return False
+
+        return (
+            self._normalize_arxiv_id_for_compare(cited_arxiv_id)
+            == self._normalize_arxiv_id_for_compare(found_arxiv_id)
+        )
+
     def _verify_arxiv_parallel(self, reference, failed_apis, attempted_apis):
         """Run ArXiv citation + Semantic Scholar API in parallel for ArXiv refs.
         
@@ -635,72 +672,97 @@ class EnhancedHybridReferenceChecker:
         """
         logger.debug("Enhanced Hybrid: ArXiv reference — running ArXiv citation + Semantic Scholar in parallel")
         
-        futures = {}
-        with ThreadPoolExecutor(max_workers=2, thread_name_prefix="HybridAPI") as pool:
-            if self.arxiv_citation:
-                self._append_attempted_api(attempted_apis, 'arxiv_citation')
-                futures['arxiv_citation'] = pool.submit(
-                    self._try_api, 'arxiv_citation', self.arxiv_citation, reference)
-            if self.semantic_scholar:
-                self._append_attempted_api(attempted_apis, 'semantic_scholar')
-                futures['semantic_scholar'] = pool.submit(
-                    self._try_api, 'semantic_scholar', self.semantic_scholar, reference)
-        
+        future_to_name = {}
+        api_instance_lookup = {
+            'arxiv_citation': self.arxiv_citation,
+            'semantic_scholar': self.semantic_scholar,
+        }
         arxiv_result = None
         ss_result = None
-        
-        for name, future in futures.items():
-            # F-08: Mirror the try/except pattern used by
-            # _verify_non_arxiv_parallel — a CancelledError (or any other
-            # exception) propagating from future.result() during pool
-            # shutdown otherwise surfaces as check_failed instead of being
-            # recorded as a tracked failure. ``CancelledError`` inherits
-            # from ``BaseException`` in Python 3.8+, so we catch it
-            # alongside ``Exception`` explicitly.
-            if future.cancelled():
-                # Cancelled before it could run — nothing to record.
-                continue
-            try:
-                verified_data, errors, url, success, failure_type, failure_detail = future.result()
-            except (Exception, CancelledError) as exc:
-                logger.debug(
-                    f"Enhanced Hybrid: {name} future raised: {exc}"
-                )
-                instance = self.arxiv_citation if name == 'arxiv_citation' else self.semantic_scholar
-                failed_apis.append({
-                    'name': name,
-                    'instance': instance,
-                    'failure_type': 'other',
-                    'failure_detail': self._format_failure_detail(
-                        name, 'other', str(exc) or None,
-                    ),
-                    'active': True,
-                })
-                continue
 
-            if name == 'arxiv_citation':
-                if success:
-                    arxiv_result = (verified_data, errors, url)
-                elif failure_type not in ('none', 'not_found'):
+        pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="HybridAPI")
+        try:
+            if self.arxiv_citation:
+                self._append_attempted_api(attempted_apis, 'arxiv_citation')
+                future_to_name[pool.submit(
+                    self._try_api, 'arxiv_citation', self.arxiv_citation, reference
+                )] = 'arxiv_citation'
+            if self.semantic_scholar:
+                self._append_attempted_api(attempted_apis, 'semantic_scholar')
+                future_to_name[pool.submit(
+                    self._try_api, 'semantic_scholar', self.semantic_scholar, reference
+                )] = 'semantic_scholar'
+
+            for future in as_completed(future_to_name):
+                name = future_to_name[future]
+                # F-08: Mirror the try/except pattern used by
+                # _verify_non_arxiv_parallel. A CancelledError (or any other
+                # exception) propagating from future.result() during pool
+                # shutdown otherwise surfaces as check_failed instead of being
+                # recorded as a tracked failure.
+                if future.cancelled():
+                    # Cancelled before it could run; nothing to record.
+                    continue
+                try:
+                    verified_data, errors, url, success, failure_type, failure_detail = future.result()
+                except (Exception, CancelledError) as exc:
+                    logger.debug(
+                        f"Enhanced Hybrid: {name} future raised: {exc}"
+                    )
                     failed_apis.append({
-                        'name': 'arxiv_citation',
-                        'instance': self.arxiv_citation,
-                        'failure_type': failure_type,
-                        'failure_detail': failure_detail,
+                        'name': name,
+                        'instance': api_instance_lookup.get(name),
+                        'failure_type': 'other',
+                        'failure_detail': self._format_failure_detail(
+                            name, 'other', str(exc) or None,
+                        ),
                         'active': True,
                     })
-            elif name == 'semantic_scholar':
-                if success:
-                    ss_result = (verified_data, errors, url)
-                elif failure_type not in ('none', 'not_found'):
-                    failed_apis.append({
-                        'name': 'semantic_scholar',
-                        'instance': self.semantic_scholar,
-                        'failure_type': failure_type,
-                        'failure_detail': failure_detail,
-                        'active': True,
-                    })
-        
+                    continue
+
+                if name == 'arxiv_citation':
+                    if success:
+                        arxiv_result = (verified_data, errors, url)
+                    elif failure_type not in ('none', 'not_found'):
+                        failed_apis.append({
+                            'name': 'arxiv_citation',
+                            'instance': self.arxiv_citation,
+                            'failure_type': failure_type,
+                            'failure_detail': failure_detail,
+                            'active': True,
+                        })
+                elif name == 'semantic_scholar':
+                    if success:
+                        ss_result = (verified_data, errors, url)
+                        if self._semantic_scholar_arxiv_fast_path_ok(
+                            reference, verified_data, errors,
+                        ):
+                            cancelled_now = 0
+                            for pending_future in future_to_name:
+                                if pending_future is future:
+                                    continue
+                                if not pending_future.done() and pending_future.cancel():
+                                    cancelled_now += 1
+                            if cancelled_now:
+                                with self._api_time_lock:
+                                    self._fanout_cancelled_count += cancelled_now
+                            logger.debug(
+                                "Enhanced Hybrid: Semantic Scholar confirmed "
+                                "explicit ArXiv ID; returning before slow "
+                                "ArXiv BibTeX enrichment"
+                            )
+                            return ss_result
+                    elif failure_type not in ('none', 'not_found'):
+                        failed_apis.append({
+                            'name': 'semantic_scholar',
+                            'instance': self.semantic_scholar,
+                            'failure_type': failure_type,
+                            'failure_detail': failure_detail,
+                            'active': True,
+                        })
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
+
         # Merge results
         if arxiv_result and ss_result:
             ss_data, ss_errors, ss_url = ss_result
