@@ -52,6 +52,9 @@ def _make_minimal_checker() -> EnhancedHybridReferenceChecker:
     checker.retry_backoff_factor = 1
     checker._api_retry_sleep_time = 0.0
     checker._api_time_lock = threading.Lock()
+    # Orchestrator observability counters (normally initialized in __init__).
+    checker._fanout_cancelled_count = 0
+    checker._identity_rejected_count = 0
     api_names = [
         'arxiv_citation', 'local_db', 'semantic_scholar', 'crossref',
         'openalex', 'dblp', 'openreview', 'acl_anthology', 'cn_papers',

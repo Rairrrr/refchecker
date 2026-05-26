@@ -136,6 +136,8 @@ def _make_minimal_checker():
     checker.retry_backoff_factor = 1
     checker._api_retry_sleep_time = 0.0
     checker._api_time_lock = threading.Lock()
+    checker._fanout_cancelled_count = 0
+    checker._identity_rejected_count = 0
     api_names = [
         "arxiv_citation",
         "local_db",

@@ -21,9 +21,13 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
-DEFAULT_FIXTURE = ROOT / "tests" / "data" / "benchmark_refs.bib"
+HEALTH_FIXTURE = ROOT / "tests" / "data" / "benchmark_health_refs.bib"
+DIAGNOSTIC_FIXTURE = ROOT / "tests" / "data" / "benchmark_refs.bib"
+DEFAULT_FIXTURE = HEALTH_FIXTURE
 DEFAULT_REPORT = ROOT / "docs" / "perf-baseline.md"
 DEFAULT_JSON = ROOT / "docs" / "perf-baseline.json"
+DIAGNOSTIC_REPORT = ROOT / "docs" / "perf-diagnostic.md"
+DIAGNOSTIC_JSON = ROOT / "docs" / "perf-diagnostic.json"
 
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
@@ -222,6 +226,7 @@ def make_report(
     metadata: Dict[str, Any],
     results: List[RefResult],
     infrastructure_failure: Optional[str] = None,
+    orchestrator_stats: Optional[Dict[str, int]] = None,
 ) -> str:
     complete_latencies = [r.elapsed_ms for r in results if r.status not in {"skipped", "failed"}]
     status_counts = Counter(r.status for r in results)
@@ -234,6 +239,7 @@ def make_report(
         "# RefChecker verify_reference performance baseline",
         "",
         "## Run metadata",
+        f"- Profile: {metadata['profile']}",
         f"- Generated: {metadata['generated_at']}",
         f"- Fixture: `{metadata['fixture_path']}`",
         f"- Fixture entries: {metadata['entry_count']}",
@@ -274,6 +280,26 @@ def make_report(
 
     lines.extend(["", "## Histogram", "```text", *histogram(complete_latencies), "```"])
 
+    if orchestrator_stats:
+        lines.extend(
+            [
+                "",
+                "## Orchestrator observability",
+                "| Counter | Value | Reading |",
+                "|---|---:|---|",
+                (
+                    f"| fanout_cancelled_count | {orchestrator_stats.get('fanout_cancelled_count', 0)} "
+                    f"| Futures successfully cancelled after a fan-out winner — "
+                    f"effective early-exit savings. |"
+                ),
+                (
+                    f"| identity_rejected_count | {orchestrator_stats.get('identity_rejected_count', 0)} "
+                    f"| Complete-data candidates rejected by the IdentityResolver — "
+                    f"wrong-paper risk caught by the gate. |"
+                ),
+            ]
+        )
+
     lines.extend(
         [
             "",
@@ -295,7 +321,7 @@ def make_report(
             "## Reproducing",
             "```powershell",
             "cd E:\\CodeStudy\\AI-Illusion\\refchecker-src",
-            "python benchmarks\\verify_reference_baseline.py",
+            metadata["reproduce_command"],
             "```",
         ]
     )
@@ -307,10 +333,14 @@ def write_outputs(
     metadata: Dict[str, Any],
     results: List[RefResult],
     infrastructure_failure: Optional[str] = None,
+    orchestrator_stats: Optional[Dict[str, int]] = None,
 ) -> None:
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.json.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(make_report(metadata, results, infrastructure_failure), encoding="utf-8")
+    args.report.write_text(
+        make_report(metadata, results, infrastructure_failure, orchestrator_stats),
+        encoding="utf-8",
+    )
     payload = {
         "metadata": metadata,
         "infrastructure_failure": infrastructure_failure,
@@ -321,6 +351,7 @@ def write_outputs(
             "status_counts": dict(Counter(r.status for r in results)),
             "source_breakdown": source_breakdown(results),
         },
+        "orchestrator_stats": orchestrator_stats or {},
         "results": [asdict(result) for result in results],
     }
     args.json.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
@@ -358,11 +389,13 @@ def run_benchmark(args: argparse.Namespace) -> int:
         "fixture_path": str(args.fixture),
         "fixture_sha256": sha256_file(args.fixture),
         "entry_count": len(refs),
+        "profile": args.profile,
         "semantic_scholar_key_present": bool(ss_api_key),
         "cache_state": args.cache_state,
         "cache_dir": str(cache_dir),
         "fast_exit_threshold_ms": args.fast_exit_threshold_ms,
         "total_wall_seconds": 0.0,
+        "reproduce_command": args.reproduce_command,
     }
 
     proxy_failure = None if args.skip_network_preflight else dead_proxy_from_env()
@@ -442,7 +475,18 @@ def run_benchmark(args: argparse.Namespace) -> int:
     if any(result.status in {"skipped", "failed"} for result in results):
         infrastructure_failure = "one or more references skipped/failed due infrastructure or exception"
 
-    write_outputs(args, metadata, results, infrastructure_failure)
+    # Snapshot orchestrator-level counters after all refs complete so the
+    # report can quantify how often the parallel fan-out actually early-exited
+    # and how often the IdentityResolver gate rejected a complete candidate.
+    orchestrator_stats: Optional[Dict[str, int]] = None
+    if hasattr(checker, "get_orchestrator_stats"):
+        try:
+            orchestrator_stats = checker.get_orchestrator_stats()
+        except Exception as exc:  # pragma: no cover — defensive
+            print(f"warning: get_orchestrator_stats raised {exc!r}", file=sys.stderr)
+            orchestrator_stats = None
+
+    write_outputs(args, metadata, results, infrastructure_failure, orchestrator_stats)
     print(
         "Benchmark complete: "
         f"{len(results)} refs, p50={fmt_ms(percentile([r.elapsed_ms for r in results if r.status not in {'skipped', 'failed'}], 50))}, "
@@ -458,9 +502,15 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Run a reproducible verify_reference latency baseline and write markdown/json reports."
     )
-    parser.add_argument("--fixture", type=Path, default=DEFAULT_FIXTURE, help="BibTeX fixture to benchmark.")
-    parser.add_argument("--report", type=Path, default=DEFAULT_REPORT, help="Markdown report output path.")
-    parser.add_argument("--json", type=Path, default=DEFAULT_JSON, help="JSON sidecar output path.")
+    parser.add_argument(
+        "--profile",
+        choices=("health", "diagnostic"),
+        default="health",
+        help="health is the default under-5-minute regression run; diagnostic keeps the full slow-tail fixture.",
+    )
+    parser.add_argument("--fixture", type=Path, default=None, help="BibTeX fixture to benchmark.")
+    parser.add_argument("--report", type=Path, default=None, help="Markdown report output path.")
+    parser.add_argument("--json", type=Path, default=None, help="JSON sidecar output path.")
     parser.add_argument("--cache-state", choices=("warm", "cold"), default="warm", help="Cache state label and behavior.")
     parser.add_argument("--cache-dir", type=Path, default=None, help="Optional API cache directory.")
     parser.add_argument("--max-refs", type=int, default=None, help="Limit references for smoke testing.")
@@ -483,8 +533,24 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def resolve_profile_defaults(args: argparse.Namespace) -> None:
+    if args.fixture is None:
+        args.fixture = HEALTH_FIXTURE if args.profile == "health" else DIAGNOSTIC_FIXTURE
+    if args.report is None:
+        args.report = DEFAULT_REPORT if args.profile == "health" else DIAGNOSTIC_REPORT
+    if args.json is None:
+        args.json = DEFAULT_JSON if args.profile == "health" else DIAGNOSTIC_JSON
+    command = "python benchmarks\\verify_reference_baseline.py"
+    if args.profile != "health":
+        command += f" --profile {args.profile}"
+    if args.cache_state != "warm":
+        command += f" --cache-state {args.cache_state}"
+    args.reproduce_command = command
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     args = parse_args(argv)
+    resolve_profile_defaults(args)
     args.fixture = args.fixture.resolve()
     args.report = args.report.resolve()
     args.json = args.json.resolve()

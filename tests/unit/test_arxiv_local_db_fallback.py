@@ -34,6 +34,8 @@ class TestLocalDbArxivFallback(unittest.TestCase):
         checker.max_retries = 0
         checker._api_time_lock = __import__('threading').Lock()
         checker._api_retry_sleep_time = 0.0
+        checker._fanout_cancelled_count = 0
+        checker._identity_rejected_count = 0
         checker._api_times = {}
         checker._api_total_time = {k: 0.0 for k in ['arxiv_citation', 'local_db', 'semantic_scholar', 'crossref', 'openalex', 'dblp', 'openreview']}
         checker._api_sem_wait_time = {k: 0.0 for k in checker._api_total_time}

@@ -232,6 +232,17 @@ class EnhancedHybridReferenceChecker:
         self._api_sem_wait_time: Dict[str, float] = {k: 0.0 for k in self.api_stats}
         self._api_retry_sleep_time: float = 0.0
         self._api_time_lock = threading.Lock()
+
+        # Orchestrator-level observability counters (lock-guarded by
+        # `_api_time_lock` — tiny critical sections, no need for a separate lock).
+        # `_fanout_cancelled_count` increments by the number of futures
+        # successfully cancelled after a fan-out winner is found — measures the
+        # effective "early exit" savings of the as_completed + cancel design.
+        # `_identity_rejected_count` increments every time the IdentityResolver
+        # gate rejects a complete-data candidate inside the fan-out loop —
+        # measures wrong-paper risk caught by the gate.
+        self._fanout_cancelled_count: int = 0
+        self._identity_rejected_count: int = 0
     
     def _update_api_stats(self, api_name: str, success: bool, duration: float):
         """Update API performance statistics"""
@@ -981,6 +992,8 @@ class EnhancedHybridReferenceChecker:
 
                     # Complete data, but identity resolver rejected. Save for
                     # the tiebreaker step (preferred sources first).
+                    with self._api_time_lock:
+                        self._identity_rejected_count += 1
                     complete_but_unacceptable.append((api_name, payload))
                     if api_name == 'crossref':
                         last_crossref_result = payload
@@ -989,11 +1002,20 @@ class EnhancedHybridReferenceChecker:
 
                 if accepted_result is not None:
                     # Cancel anything still pending and return immediately.
+                    # ``future.cancel()`` returns True only when the future was
+                    # actually still queued (not running, not done); count those
+                    # so `_fanout_cancelled_count` measures effective early-exit
+                    # savings, not just attempted cancellations.
+                    cancelled_now = 0
                     for pending_future, pending_name in future_to_name.items():
                         if pending_future is future:
                             continue
                         if not pending_future.done():
-                            pending_future.cancel()
+                            if pending_future.cancel():
+                                cancelled_now += 1
+                    if cancelled_now:
+                        with self._api_time_lock:
+                            self._fanout_cancelled_count += cancelled_now
                     return accepted_result, {}
 
                 # No acceptable result. If something passed completeness but
@@ -1813,7 +1835,37 @@ class EnhancedHybridReferenceChecker:
                     'failure_count': 0
                 }
         return stats
-    
+
+    def get_orchestrator_stats(self) -> Dict[str, int]:
+        """Return orchestrator-level (cross-API) observability counters.
+
+        Distinct from ``get_performance_stats`` (which is per-API). These
+        counters describe the behavior of the fan-out orchestration itself:
+
+        ``fanout_cancelled_count``
+            Number of futures **successfully cancelled** after a fan-out
+            winner was found in ``_verify_non_arxiv_parallel``. Higher
+            values mean the ``as_completed + cancel + shutdown(wait=False)``
+            design genuinely saved time over waiting for every API. A
+            value of ``0`` after a full bench means the race was always
+            decided after every future had already started — and the
+            parallel infrastructure is wasted.
+
+        ``identity_rejected_count``
+            Number of complete-data candidates rejected by the
+            IdentityResolver gate inside the fan-out loop. Higher values
+            mean the gate is doing real work catching wrong-paper matches
+            that ``_is_data_complete`` would otherwise let through.
+
+        Both counters are accumulated across all ``verify_reference`` calls
+        and are safe to read concurrently (lock-guarded snapshot).
+        """
+        with self._api_time_lock:
+            return {
+                'fanout_cancelled_count': self._fanout_cancelled_count,
+                'identity_rejected_count': self._identity_rejected_count,
+            }
+
     def log_performance_summary(self):
         """Log a summary of API performance statistics (only if debug mode is enabled)"""
         if not self.debug_mode:
