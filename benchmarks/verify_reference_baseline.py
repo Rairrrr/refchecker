@@ -298,8 +298,8 @@ def make_report(
                 "|---|---:|---|",
                 (
                     f"| fanout_cancelled_count | {orchestrator_stats.get('fanout_cancelled_count', 0)} "
-                    f"| Futures successfully cancelled after a fan-out winner - "
-                    f"effective early-exit savings. |"
+                    f"| Fan-out orchestration calls that early-returned before "
+                    f"waiting on all submitted futures (I9 + non-arxiv winner short-circuit). |"
                 ),
                 (
                     f"| identity_rejected_count | {orchestrator_stats.get('identity_rejected_count', 0)} "

@@ -236,9 +236,18 @@ class EnhancedHybridReferenceChecker:
 
         # Orchestrator-level observability counters (lock-guarded by
         # `_api_time_lock` — tiny critical sections, no need for a separate lock).
-        # `_fanout_cancelled_count` increments by the number of futures
-        # successfully cancelled after a fan-out winner is found — measures the
-        # effective "early exit" savings of the as_completed + cancel design.
+        #
+        # `_fanout_cancelled_count` increments by 1 **per orchestration call
+        # that early-returned** (i.e. the loop decided it had enough and
+        # didn't wait on the remaining futures). The previous semantics
+        # counted ``Future.cancel()`` *successes*, but Python returns False
+        # from ``cancel()`` on any future that has already started executing
+        # — which in practice is every future in a typical race. That made
+        # the counter stuck at 0 even when early-exit was actually firing
+        # (e.g. I9 in ``_verify_arxiv_parallel``). Counting early-return
+        # events directly is the metric that actually answers "did the
+        # parallel design save time on this workload?".
+        #
         # `_identity_rejected_count` increments every time the IdentityResolver
         # gate rejects a complete-data candidate inside the fan-out loop —
         # measures wrong-paper risk caught by the gate.
@@ -737,15 +746,26 @@ class EnhancedHybridReferenceChecker:
                         if self._semantic_scholar_arxiv_fast_path_ok(
                             reference, verified_data, errors,
                         ):
-                            cancelled_now = 0
+                            # I9 fast-path event: SS confirmed the cited
+                            # arXiv ID before the ArXiv BibTeX enrichment
+                            # completed, and the SS result is clean enough
+                            # to return without the merge. Best-effort
+                            # cancel the still-running ArXiv future (most
+                            # of the time it has already started and
+                            # ``cancel()`` returns False — the orchestrator
+                            # `wait=False` shutdown in the finally block
+                            # picks up the actual reaping). Bump the
+                            # counter by one **early-exit event**, NOT by
+                            # the number of futures that ``cancel()``
+                            # claimed to cancel — that always-zero metric
+                            # was misleading.
                             for pending_future in future_to_name:
                                 if pending_future is future:
                                     continue
-                                if not pending_future.done() and pending_future.cancel():
-                                    cancelled_now += 1
-                            if cancelled_now:
-                                with self._api_time_lock:
-                                    self._fanout_cancelled_count += cancelled_now
+                                if not pending_future.done():
+                                    pending_future.cancel()
+                            with self._api_time_lock:
+                                self._fanout_cancelled_count += 1
                             logger.debug(
                                 "Enhanced Hybrid: Semantic Scholar confirmed "
                                 "explicit ArXiv ID; returning before slow "
@@ -1087,21 +1107,21 @@ class EnhancedHybridReferenceChecker:
                         last_openalex_result = payload
 
                 if accepted_result is not None:
-                    # Cancel anything still pending and return immediately.
-                    # ``future.cancel()`` returns True only when the future was
-                    # actually still queued (not running, not done); count those
-                    # so `_fanout_cancelled_count` measures effective early-exit
-                    # savings, not just attempted cancellations.
-                    cancelled_now = 0
+                    # Fan-out early-exit event: an acceptable candidate was
+                    # found via as_completed before all other futures had a
+                    # chance to finish. Best-effort cancel the still-running
+                    # futures (``cancel()`` typically returns False because
+                    # they're already executing — that's why we don't gate
+                    # the counter on the return value). Bump the counter by
+                    # one early-exit event, mirroring the I9 fast-path
+                    # accounting in ``_verify_arxiv_parallel``.
                     for pending_future, pending_name in future_to_name.items():
                         if pending_future is future:
                             continue
                         if not pending_future.done():
-                            if pending_future.cancel():
-                                cancelled_now += 1
-                    if cancelled_now:
-                        with self._api_time_lock:
-                            self._fanout_cancelled_count += cancelled_now
+                            pending_future.cancel()
+                    with self._api_time_lock:
+                        self._fanout_cancelled_count += 1
                     return accepted_result, {}
 
                 # No acceptable result. If something passed completeness but
@@ -1929,19 +1949,25 @@ class EnhancedHybridReferenceChecker:
         counters describe the behavior of the fan-out orchestration itself:
 
         ``fanout_cancelled_count``
-            Number of futures **successfully cancelled** after a fan-out
-            winner was found in ``_verify_non_arxiv_parallel``. Higher
-            values mean the ``as_completed + cancel + shutdown(wait=False)``
-            design genuinely saved time over waiting for every API. A
-            value of ``0`` after a full bench means the race was always
-            decided after every future had already started — and the
-            parallel infrastructure is wasted.
+            Number of fan-out orchestration calls that **early-returned**
+            before waiting on every submitted future. Counts the event,
+            not the per-future cancel-success outcome — Python's
+            ``Future.cancel()`` returns False for any future that has
+            already started executing (which is virtually always the case
+            once the as_completed loop has yielded its first winner), so
+            counting cancel-successes produced a misleading "always zero"
+            metric even when early-exit was firing. Two call sites
+            increment this counter: I9's SS-confirmed-arxiv-ID fast path
+            in ``_verify_arxiv_parallel``, and the 5-way fan-out winner
+            short-circuit in ``_verify_non_arxiv_parallel``.
 
         ``identity_rejected_count``
             Number of complete-data candidates rejected by the
-            IdentityResolver gate inside the fan-out loop. Higher values
-            mean the gate is doing real work catching wrong-paper matches
-            that ``_is_data_complete`` would otherwise let through.
+            IdentityResolver gate. Two call sites: the SS-first happy
+            path's I2 gate, and the fan-out loop's per-completion gate.
+            Higher values mean the gate is doing real work catching
+            wrong-paper matches that ``_is_data_complete`` would otherwise
+            let through.
 
         Both counters are accumulated across all ``verify_reference`` calls
         and are safe to read concurrently (lock-guarded snapshot).
