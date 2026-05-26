@@ -7,11 +7,15 @@
     "fast_exit_threshold_ms": 3000.0,
     "fixture_path": "E:\\CodeStudy\\AI-Illusion\\refchecker-src\\tests\\data\\benchmark_refs.bib",
     "fixture_sha256": "b7bfee55841432183c582b6f94d81482ce058abf9f51c0994ee787a803921119",
-    "generated_at": "2026-05-26T11:22:27+00:00",
+    "generated_at": "2026-05-26T11:39:05+00:00",
     "profile": "diagnostic",
     "reproduce_command": "python benchmarks\\verify_reference_baseline.py --profile diagnostic",
     "semantic_scholar_key_present": true,
-    "total_wall_seconds": 406.87698610001826
+    "total_wall_seconds": 194.52532399998745
+  },
+  "orchestrator_stats": {
+    "fanout_cancelled_count": 0,
+    "identity_rejected_count": 0
   },
   "results": [
     {
@@ -19,7 +23,7 @@
         "arxiv_citation",
         "semantic_scholar"
       ],
-      "elapsed_ms": 936.9411000225227,
+      "elapsed_ms": 782.0804000075441,
       "error_summary": "",
       "fast_exit": true,
       "index": 1,
@@ -34,7 +38,7 @@
         "arxiv_citation",
         "semantic_scholar"
       ],
-      "elapsed_ms": 2096.7305000231136,
+      "elapsed_ms": 2135.826299985638,
       "error_summary": "",
       "fast_exit": true,
       "index": 2,
@@ -48,9 +52,9 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 21687.86559998989,
+      "elapsed_ms": 1290.895099984482,
       "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1512.03385",
-      "fast_exit": false,
+      "fast_exit": true,
       "index": 3,
       "key": "he2016resnet",
       "source": "semantic_scholar",
@@ -68,7 +72,7 @@
         "openreview",
         "semantic_scholar"
       ],
-      "elapsed_ms": 73142.43589999387,
+      "elapsed_ms": 1620.407599984901,
       "error_summary": "unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic; checker failures: OpenReview: 'NoneType' object has no attribute 'strip'",
       "fast_exit": false,
       "index": 4,
@@ -82,7 +86,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 42823.841299978085,
+      "elapsed_ms": 7952.438300009817,
       "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1412.6980",
       "fast_exit": false,
       "index": 5,
@@ -96,7 +100,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 1492.2497000079602,
+      "elapsed_ms": 1336.009099992225,
       "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/2103.00020",
       "fast_exit": true,
       "index": 6,
@@ -110,7 +114,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 24792.95329999877,
+      "elapsed_ms": 4033.819400006905,
       "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/2005.14165",
       "fast_exit": false,
       "index": 7,
@@ -124,7 +128,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 45062.3797000153,
+      "elapsed_ms": 4037.9716999887023,
       "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1910.10683",
       "fast_exit": false,
       "index": 8,
@@ -138,9 +142,9 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 42129.444699996384,
+      "elapsed_ms": 2646.964800020214,
       "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/2010.11929",
-      "fast_exit": false,
+      "fast_exit": true,
       "index": 9,
       "key": "dosovitskiy2021vit",
       "source": "semantic_scholar",
@@ -152,7 +156,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 1.9302000000607222,
+      "elapsed_ms": 1.6133000026457012,
       "error_summary": "",
       "fast_exit": true,
       "index": 10,
@@ -166,7 +170,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 1.3609999732580036,
+      "elapsed_ms": 1.8909999926108867,
       "error_summary": "year: Year mismatch: cited: 1995 source says: 2004",
       "fast_exit": true,
       "index": 11,
@@ -180,7 +184,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 1.7487000150140375,
+      "elapsed_ms": 1.4291000261437148,
       "error_summary": "",
       "fast_exit": true,
       "index": 12,
@@ -194,7 +198,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 1.4478999946732074,
+      "elapsed_ms": 1.7671000096015632,
       "error_summary": "",
       "fast_exit": true,
       "index": 13,
@@ -208,7 +212,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 1.291199994739145,
+      "elapsed_ms": 1.8284999823663384,
       "error_summary": "",
       "fast_exit": true,
       "index": 14,
@@ -222,7 +226,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 2.052900003036484,
+      "elapsed_ms": 2.137200004654005,
       "error_summary": "",
       "fast_exit": true,
       "index": 15,
@@ -236,7 +240,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 2.339300001040101,
+      "elapsed_ms": 2.3930999741423875,
       "error_summary": "",
       "fast_exit": true,
       "index": 16,
@@ -250,9 +254,9 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 4048.4160000050906,
+      "elapsed_ms": 1034.8515000077896,
       "error_summary": "",
-      "fast_exit": false,
+      "fast_exit": true,
       "index": 17,
       "key": "lecun2015deep",
       "source": "semantic_scholar",
@@ -264,7 +268,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 1282.2500000183936,
+      "elapsed_ms": 1337.64230000088,
       "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1310.4546",
       "fast_exit": true,
       "index": 18,
@@ -278,7 +282,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 3373.8786000176333,
+      "elapsed_ms": 3325.382199982414,
       "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1409.3215",
       "fast_exit": false,
       "index": 19,
@@ -292,7 +296,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 7108.267700008582,
+      "elapsed_ms": 6264.003399992362,
       "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1409.0473",
       "fast_exit": false,
       "index": 20,
@@ -306,7 +310,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 2234.5378999889363,
+      "elapsed_ms": 1297.2137999895494,
       "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1303.5778",
       "fast_exit": true,
       "index": 21,
@@ -320,7 +324,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 4403.930500004208,
+      "elapsed_ms": 4131.4580000180285,
       "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1609.02907",
       "fast_exit": false,
       "index": 22,
@@ -334,7 +338,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 24486.071299994364,
+      "elapsed_ms": 3900.9413000021596,
       "error_summary": "author: Author 2 mismatch: cited: Rex Ying source says: Z. Ying; url: Reference could include arXiv URL: https://arxiv.org/abs/1706.02216",
       "fast_exit": false,
       "index": 23,
@@ -348,7 +352,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 2864.1952000034507,
+      "elapsed_ms": 2681.1851000238676,
       "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1802.05365",
       "fast_exit": true,
       "index": 24,
@@ -362,7 +366,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 2698.0647000018507,
+      "elapsed_ms": 2657.1632999985013,
       "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/2305.18462",
       "fast_exit": true,
       "index": 25,
@@ -376,7 +380,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 59.67780001810752,
+      "elapsed_ms": 52.92479999479838,
       "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1810.04805",
       "fast_exit": true,
       "index": 26,
@@ -390,7 +394,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 642.274300014833,
+      "elapsed_ms": 63.86289998772554,
       "error_summary": "author: First author mismatch: cited: Jian He source says: Kaiming He; url: Reference could include arXiv URL: https://arxiv.org/abs/1512.03385",
       "fast_exit": true,
       "index": 27,
@@ -410,7 +414,7 @@
         "openreview",
         "semantic_scholar"
       ],
-      "elapsed_ms": 2066.8162000074517,
+      "elapsed_ms": 1125.96149998717,
       "error_summary": "unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic; checker failures: OpenReview: 'NoneType' object has no attribute 'strip'",
       "fast_exit": false,
       "index": 28,
@@ -424,7 +428,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 2904.6495000075083,
+      "elapsed_ms": 2653.728699981002,
       "error_summary": "author: Author 2 mismatch: cited: Pablo D. A. Foncea source says: Paul D\u00fctting; url: Reference could include arXiv URL: https://arxiv.org/abs/1811.06114",
       "fast_exit": true,
       "index": 29,
@@ -438,9 +442,9 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 3169.392899988452,
+      "elapsed_ms": 2615.2585999807343,
       "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/2205.01833",
-      "fast_exit": false,
+      "fast_exit": true,
       "index": 30,
       "key": "priem2022openalex",
       "source": "semantic_scholar",
@@ -452,7 +456,7 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 22681.06400000397,
+      "elapsed_ms": 3050.3373999963515,
       "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1807.03748",
       "fast_exit": false,
       "index": 31,
@@ -466,9 +470,9 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 3026.5262000029907,
+      "elapsed_ms": 2637.0758999837562,
       "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1609.03499",
-      "fast_exit": false,
+      "fast_exit": true,
       "index": 32,
       "key": "oord2016wavenet",
       "source": "semantic_scholar",
@@ -480,9 +484,9 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 1552.9006000142545,
+      "elapsed_ms": 42085.2528999967,
       "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1505.04597",
-      "fast_exit": true,
+      "fast_exit": false,
       "index": 33,
       "key": "ronneberger2015unet",
       "source": "semantic_scholar",
@@ -494,9 +498,9 @@
       "attempted_sources": [
         "semantic_scholar"
       ],
-      "elapsed_ms": 1326.2045000155922,
+      "elapsed_ms": 42130.35999998101,
       "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1701.06538",
-      "fast_exit": true,
+      "fast_exit": false,
       "index": 34,
       "key": "shazeer2017moe",
       "source": "semantic_scholar",
@@ -513,7 +517,7 @@
         "openalex",
         "semantic_scholar"
       ],
-      "elapsed_ms": 1352.3600999906193,
+      "elapsed_ms": 1329.474600002868,
       "error_summary": "unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic",
       "fast_exit": false,
       "index": 35,
@@ -533,7 +537,7 @@
         "openreview",
         "semantic_scholar"
       ],
-      "elapsed_ms": 4101.636100007454,
+      "elapsed_ms": 4053.430300002219,
       "error_summary": "unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic, OpenReview",
       "fast_exit": false,
       "index": 36,
@@ -548,7 +552,7 @@
         "arxiv_citation",
         "semantic_scholar"
       ],
-      "elapsed_ms": 30324.57830000203,
+      "elapsed_ms": 4235.411800007569,
       "error_summary": "unverified: Paper not found by any checker; no match in Semantic Scholar; checker failures: ArXiv: Could not fetch ArXiv BibTeX for 9999.99999; url: Non-existent web page: https://arxiv.org/abs/9999.99999",
       "fast_exit": false,
       "index": 37,
@@ -568,7 +572,7 @@
         "openreview",
         "semantic_scholar"
       ],
-      "elapsed_ms": 3019.712300010724,
+      "elapsed_ms": 2911.4649999828544,
       "error_summary": "unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic, OpenReview",
       "fast_exit": false,
       "index": 38,
@@ -588,7 +592,7 @@
         "openreview",
         "semantic_scholar"
       ],
-      "elapsed_ms": 23971.21319998405,
+      "elapsed_ms": 33100.20300000906,
       "error_summary": "unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic, OpenReview",
       "fast_exit": false,
       "index": 39,
@@ -600,17 +604,17 @@
     }
   ],
   "summary": {
-    "p50_ms": 2864.1952000034507,
-    "p95_ms": 43047.69513998181,
-    "p99_ms": 62472.01454400194,
+    "p50_ms": 2615.2585999807343,
+    "p95_ms": 33998.70799000784,
+    "p99_ms": 42113.219301986974,
     "source_breakdown": {
       "arxiv_citation": {
         "count": 3,
-        "median_ms": 2096.7305000231136
+        "median_ms": 2135.826299985638
       },
       "semantic_scholar": {
         "count": 36,
-        "median_ms": 2884.4223500054795
+        "median_ms": 2626.1672499822453
       }
     },
     "status_counts": {

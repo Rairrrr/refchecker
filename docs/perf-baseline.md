@@ -2,7 +2,7 @@
 
 ## Run metadata
 - Profile: health
-- Generated: 2026-05-26T11:19:37+00:00
+- Generated: 2026-05-26T11:36:59+00:00
 - Fixture: `E:\CodeStudy\AI-Illusion\refchecker-src\tests\data\benchmark_health_refs.bib`
 - Fixture entries: 22
 - Fixture sha256: `b9d70ae73c42cf2932ccec689e2ac2610123458be0cacf5b040daf0f061accef`
@@ -16,11 +16,11 @@
 |---|---:|
 | Total references | 22 |
 | Completed references | 22 |
-| Total wall-clock | 121.99 s |
-| p50 latency | 1,294.9 ms |
-| p95 latency | 22,967.5 ms |
-| p99 latency | 38,619.0 ms |
-| Fast-exit heuristic hits | 13 |
+| Total wall-clock | 116.41 s |
+| p50 latency | 1,382.1 ms |
+| p95 latency | 40,828.3 ms |
+| p99 latency | 44,954.7 ms |
+| Fast-exit heuristic hits | 16 |
 
 ## Status breakdown
 | Status | Count |
@@ -31,31 +31,37 @@
 ## Per-source breakdown
 | Source | Count | Median latency |
 |---|---:|---:|
-| arxiv_citation | 1 | 3,659.4 ms |
-| semantic_scholar | 21 | 1,289.4 ms |
+| arxiv_citation | 1 | 2,201.7 ms |
+| semantic_scholar | 21 | 1,356.3 ms |
 
 ## Histogram
 ```text
-12.1 ms - 4,287.0 ms | ################################ 17
-4,287.0 ms - 8,561.9 ms | #### 2
-8,561.9 ms - 12,836.9 ms |  0
-12,836.9 ms - 17,111.8 ms |  0
-17,111.8 ms - 21,386.8 ms |  0
-21,386.8 ms - 25,661.7 ms | #### 2
-25,661.7 ms - 29,936.7 ms |  0
-29,936.7 ms - 34,211.6 ms |  0
-34,211.6 ms - 38,486.6 ms |  0
-38,486.6 ms - 42,761.5 ms | ## 1
+1.3 ms - 4,555.9 ms | ################################ 18
+4,555.9 ms - 9,110.4 ms | #### 2
+9,110.4 ms - 13,665.0 ms |  0
+13,665.0 ms - 18,219.5 ms |  0
+18,219.5 ms - 22,774.1 ms |  0
+22,774.1 ms - 27,328.6 ms |  0
+27,328.6 ms - 31,883.2 ms |  0
+31,883.2 ms - 36,437.8 ms |  0
+36,437.8 ms - 40,992.3 ms |  0
+40,992.3 ms - 45,546.9 ms | #### 2
 ```
+
+## Orchestrator observability
+| Counter | Value | Reading |
+|---|---:|---|
+| fanout_cancelled_count | 0 | Futures successfully cancelled after a fan-out winner - effective early-exit savings. |
+| identity_rejected_count | 0 | Complete-data candidates rejected by the IdentityResolver - wrong-paper risk caught by the gate. |
 
 ## Top 5 slowest individual refs
 | # | Key | Status | Source | Latency | Fast exit | Error summary |
 |---:|---|---|---|---:|---|---|
-| 18 | `peters2018elmo` | verified | semantic_scholar | 42,761.5 ms | false | url: Reference could include arXiv URL: https://arxiv.org/abs/1802.05365 |
-| 16 | `kipf2017gcn` | verified | semantic_scholar | 23,035.3 ms | false | url: Reference could include arXiv URL: https://arxiv.org/abs/1609.02907 |
-| 3 | `radford2021clip` | verified | semantic_scholar | 21,679.6 ms | false | url: Reference could include arXiv URL: https://arxiv.org/abs/2103.00020 |
-| 22 | `fake2017goodfellow_rl` | unverified | semantic_scholar | 8,266.8 ms | false | unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic, OpenReview |
-| 14 | `sutskever2014sequence` | verified | semantic_scholar | 7,682.3 ms | false | url: Reference could include arXiv URL: https://arxiv.org/abs/1409.3215 |
+| 16 | `kipf2017gcn` | verified | semantic_scholar | 45,546.9 ms | false | url: Reference could include arXiv URL: https://arxiv.org/abs/1609.02907 |
+| 17 | `hamilton2017graphsage` | verified | semantic_scholar | 42,727.0 ms | false | author: Author 2 mismatch: cited: Rex Ying source says: Z. Ying; url: Reference could include arXiv URL: https://arxiv.org/abs/1706.02216 |
+| 22 | `fake2017goodfellow_rl` | unverified | semantic_scholar | 4,754.1 ms | false | unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic, OpenReview |
+| 4 | `brown2020language` | verified | semantic_scholar | 4,692.1 ms | false | url: Reference could include arXiv URL: https://arxiv.org/abs/2005.14165 |
+| 14 | `sutskever2014sequence` | verified | semantic_scholar | 3,689.1 ms | false | url: Reference could include arXiv URL: https://arxiv.org/abs/1409.3215 |
 
 ## Reproducing
 ```powershell

@@ -9,19 +9,85 @@
 > real benchmark numbers (39-ref fixture, 2026-05-26 run, with `SEMANTIC_SCHOLAR_API_KEY`
 > set and FlClash proxy active).
 
+## Latest rerun after retry cap
+
+The Semantic Scholar Phase 2 retry budget was capped to the same single
+retry used by the other remote sources (commit `c2cacad`). The expected p95
+collapse did not fully materialize, but total wall-clock and p50 improved
+materially:
+
+| Profile | Fixture | Total wall-clock | p50 | p95 | p99 | Reading |
+|---|---:|---:|---:|---:|---:|---|
+| health | 22 refs | 116.41 s | 1.38 s | 40.83 s | 44.95 s | Daily regression profile, under 5 minutes but still exposes long-tail network waits. |
+| diagnostic | 39 refs | 194.53 s | 2.62 s | 34.00 s | 42.11 s | Full slow-tail profile, down from 686.76 s wall-clock and 5.37 s p50. |
+
+Observability evidence on this fixture: `fanout_cancelled_count=0` and
+`identity_rejected_count=0` in both reports. The fan-out machinery is not
+producing measurable cancellation savings here, and the IdentityResolver
+gate is not catching any complete fallback candidates in the measured path.
+
+### Post-retry-cap diagnosis: the version walk is the real p95 driver
+
+The p95 stuck at 34-43 s after I3 was a surprise. A focused sub-agent
+investigation traced the top-5 slowest verified refs (bahdanau, raffel, oord,
+dosovitskiy, kingma — all with `attempted_sources=['semantic_scholar']` only)
+to a sequential ArXiv historical-version walk inside
+`semantic_scholar.py::_check_arxiv_version_update`:
+
+```text
+for v in 1 .. latest_version_num - 1:
+    version_data = self._fetch_arxiv_version_metadata(arxiv_id, v)
+```
+
+Each iteration is a synchronous HTTPS GET to arxiv.org with a 30 s timeout,
+no concurrency, no cancellation. From a Chinese network via FlClash the
+per-request RTT is 5-10 s. T5 has 4 versions → ~30 s walk. Adam has 9
+versions → ~60-90 s walk. GPT-3, ResNet, ViT, BERT all have 2+ revisions.
+
+The pre-existing `if not errors: return` guard at line 619 of
+`semantic_scholar.py` did **not** catch these refs because the caller had
+appended a harmless `info_type: 'url'` "should include arXiv URL" entry to
+`errors` (lines 1291-1296), making the list non-empty. The version walk
+then fired even though it had nothing to downgrade (info_type entries are
+passed through unchanged).
+
+**Fix landed: `6f26fb0 perf(semantic_scholar): skip arxiv version walk when
+nothing to downgrade`.** New guard at the top of
+`_check_arxiv_version_update` filters `errors` to only `error_type` entries
+before deciding to walk; when there are no real errors AND no cited
+`vN`, the function returns immediately without any HTTP request.
+
+**Predicted impact (pending bench rerun)**: the 4-6 slow SS-verified arxiv
+refs that currently absorb 30-50 s through the walk should now return in
+under 5 s. Predicted diagnostic profile: p95 34 s → ~5 s, total wall-clock
+194 s → ~120 s. Predicted health profile: p95 41 s → ~3 s.
+
+### Other gates landed this session
+
+- `1df5501 fix(hybrid): apply IdentityResolver gate on SS-first happy path
+  (I2)` — correctness only, no perf impact expected on this fixture
+  (identity_rejected_count was 0 before and will likely stay 0 here).
+- Observability counters `_fanout_cancelled_count` /
+  `_identity_rejected_count` in `d64f4ee` give us a measure of how often
+  the gate and the early-exit actually fire on real workloads.
+
 ## TL;DR
 
-| # | Component | Verdict | Empirical signal |
-|---|---|---|---|
-| 1 | Phase 2 SS retry budget (up to 3 retries × exp backoff) | **Cap to 1** — highest-impact lever | **p95 = 43.2 s, p99 = 46.7 s; 4 of top-5 slowest refs verified through SS only at 43–48 s.** Retry sleep dominates the tail. |
-| 2 | IdentityResolver gate placement | **Tighten** | SS-first path skips the gate. 6 unverified refs ran through all 7 checkers but the 32 SS-verified happy-path refs got zero identity recheck. |
-| 3 | `_verify_arxiv_parallel` (2-way) | **Rename + remove dead F-08 guard** | Only 2 refs were classified as arxiv-path; one of them was the fabricated `fake9999arxiv` (152 s skip). Insufficient data to redesign — but the "no early exit" diagnosis remains structurally correct. |
-| 4 | `_verify_non_arxiv_parallel` 5-way fan-out | **Keep** | Genuine `as_completed + cancel + shutdown(wait=False)`. Fires for the 15% miss path (6/39 refs), all 6 fanned through every checker. Correct shape; cost is bounded. |
-| 5 | Dead code: `HybridReferenceChecker` alias, `_should_try_doi_apis_first`, `compare_authors` | **Delete** | Confirmed 0 callers by grep. Safe one-commit cleanup. |
-| 6 | Per-API semaphores | **Keep** | Necessary for bulk mode; bench irrelevant. |
+| # | Component | Verdict | Empirical signal | Status |
+|---|---|---|---|---|
+| 1 | Phase 2 SS retry budget (1 + 3 retries × exp backoff) | **Cap to 1** — saves wall-clock and p50, but not p95 | Pre: wall=687 s, p50=5.4 s. Post: wall=194 s (-72%), p50=2.6 s (-52%). p95 unchanged at 34-43 s — confirms retries were not the p95 driver. | **Landed `c2cacad`** |
+| 7 | `_check_arxiv_version_update` sequential historical-version walk | **Gate on real error_type entries** — actual p95 driver | Top-5 slowest verified refs all entered this walk with only info_type errors. T5 (4 versions) ≈30 s, Adam (9 versions) ≈60-90 s sequential HTTP. | **Landed `6f26fb0`** (predicted p95 drop pending rerun) |
+| 2 | IdentityResolver gate placement | **Tighten on SS-first happy path** | Original 39-ref baseline showed wrong-paper risk on the SS-first fast path bypassing the gate that fan-out applies. | **Landed `1df5501`** |
+| 3 | `_verify_arxiv_parallel` (2-way) | **Rename + remove dead F-08 guard** | Only 2 refs were classified as arxiv-path in the original 39-ref run; sample too small to redesign. | Deferred — non-blocking |
+| 4 | `_verify_non_arxiv_parallel` 5-way fan-out | **Keep** | Genuine `as_completed + cancel + shutdown(wait=False)`. Fires for the 15% miss path. `fanout_cancelled_count=0` on the post-I3 rerun means the race always finishes after every future has already started — but that's a workload characteristic, not a design defect. | Keep |
+| 5 | Dead code: `HybridReferenceChecker` alias, `_should_try_doi_apis_first`, `compare_authors` | **Delete** | Confirmed 0 callers by grep. | **Landed `c2cacad`** |
+| 6 | Per-API semaphores | **Keep** | Necessary for bulk mode; bench irrelevant. | Keep |
 
-If you only do one thing, it's #1. The benchmark shows the retry budget alone
-explains the entire long tail — fan-out is a distraction.
+The empirical p95 driver turned out to be I7 (arxiv version walk), not I3
+(SS retries) — I3 still earned its commit by reclaiming 70% of total
+wall-clock and halving p50, but it was the wrong attribution for the long
+tail. The lesson: read code BEFORE writing prediction prose, especially
+when timing data shows refs hitting only a single API.
 
 ## 0. Empirical baseline (39-ref fixture, 2026-05-26 10:52 UTC)
 
@@ -463,57 +529,74 @@ bench to validate the retry-cap impact.
    different paper, so retrying SS that returned wrong-paper is wasted. Could
    skip retries when the prior outcome was `'identity_rejected'`.
 
-## 7. Conclusion (data-grounded)
+## 7. Conclusion (post-implementation, data-grounded)
 
-Three categories of work, in priority order:
+This section was originally written before any of the fixes landed; below
+is what actually happened.
 
-### A. Latency lever (single highest-impact)
+### What landed
 
-**Cap SS Phase 2 retries from 3 → 1.** Expected p95 drop: 43 s → ~15 s
-(65% improvement). Expected total wall-clock drop: 687 s → ~550 s (20%).
-p50 unchanged. Single-file edit: lines 1627-1647 of `enhanced_hybrid_checker.py`.
-Optional: make the retry count constructor-configurable so bulk mode can
-keep the aggressive default and WebUI can opt into the low-latency mode.
+| Commit | Issue | Effect on bench |
+|---|---|---|
+| `c2cacad` | I3 (cap SS Phase 2 retries) + I5 (dead code) | wall-clock −72% (687 → 194 s on diagnostic), p50 −52% (5.4 → 2.6 s). **p95 unchanged**. |
+| `d64f4ee` | Observability counters + bench profile mode | `fanout_cancelled_count` / `identity_rejected_count` exposed via `get_orchestrator_stats()`; bench surfaces them in the markdown report and JSON sidecar. |
+| `1df5501` | I2 (IdentityResolver gate on SS-first happy path) | Correctness only — fixture shows `identity_rejected_count = 0` so no observable latency change. The gate is still the right defense. |
+| `6f26fb0` | **I7 (the actual p95 driver)** — gate `_check_arxiv_version_update` on real `error_type` entries | Predicted (pending rerun): diagnostic p95 34 → ~5 s, health p95 41 → ~3 s. The sequential historical-version walk was the real cost — SS retries were a red herring on the p95 question. |
 
-### B. Correctness fixes (low-risk, no perf cost)
+### Calibrating the original prediction
 
-1. **Tighten IdentityResolver gate** (I2). Apply `_is_identity_acceptable`
-   on every "I have a candidate" branch, not just the fan-out path. Especially
-   the SS-first happy path. ~5 lines per branch, no perf cost (the resolver
-   is local CPU work, microseconds).
-2. **Strengthen `_is_data_complete`** (I4). Either rename to honestly
-   reflect "minimal shape check", or replace with `_is_identity_acceptable`.
-3. **Delete confirmed-dead code** (I5). One-commit sweep:
-   `HybridReferenceChecker` alias, `_should_try_doi_apis_first`,
-   `EnhancedHybridReferenceChecker.compare_authors`. Either fix or delete
-   `log_performance_summary`.
+The pre-fix prediction said "cap SS retries 3 → 1, expect p95 43 → ~15 s
+(65% drop)". The actual outcome:
 
-### C. Observability (enables future tuning)
+- ✅ Wall-clock dropped substantially (−72%, much better than predicted 20%).
+- ✅ p50 dropped (−52%, predicted unchanged).
+- ❌ p95 unchanged on first attempt (predicted 65% drop). I had attributed
+  the long tail to the wrong cause.
+- The real p95 driver was hidden inside the SS checker, not in the hybrid
+  orchestrator. Reading the SS checker's `_check_arxiv_version_update`
+  function would have caught this — the prediction was made from
+  orchestrator data alone, which is structurally insufficient when "single
+  SS call slow" is the failure mode being investigated.
 
-1. Add `_fanout_cancelled_count` and `_identity_rejected_count` counters
-   (lock-guarded; tiny perf impact). Export via `get_performance_stats`.
-2. Add `_api_total_time` and `_api_sem_wait_time` to the bench report so
-   future runs can pinpoint which API contributes the bulk of wall-clock.
+Lesson recorded for future architectural reviews: when a benchmark shows
+refs hitting only ONE checker yet taking 40+ s, suspect the checker's
+internal multi-step behavior, not the orchestrator's retry policy.
 
-### What we explicitly defer (data does not support)
+### Still deferred (data does not yet justify)
 
-- **R1** (race-ordered fan-out subset): only 6/39 refs touched fan-out, and
-  their slow paths are inside SS retries, not fan-out infrastructure. Skip.
-- **R2** (move SS into fan-out): would not address Phase 2 retry latency.
-- **R3** (refactor `_verify_arxiv_parallel`): sample size of 2 arxiv-path
-  refs is too small. Defer until a future bench has more arxiv-only data.
+- **R1** (race-ordered fan-out subset): only 6/39 refs touched fan-out;
+  `fanout_cancelled_count = 0` on the post-I3 rerun confirms the fan-out
+  isn't doing much on this fixture, but that's because most refs win via
+  SS first. Wait for a workload where SS misses more before reshaping.
+- **R3** (refactor `_verify_arxiv_parallel` for genuine early-exit): sample
+  size of 2 arxiv-path refs is still too small. Defer.
+- **I4** (rename `_is_data_complete`): cosmetic. Skip until somebody is
+  in that file anyway.
 
-### Sequence of follow-up commits
+### Next bench rerun should confirm
 
-1. `perf(hybrid): cap SS Phase 2 retries; expose retry count as ctor arg`
-2. `fix(hybrid): apply IdentityResolver gate on SS-first happy path`
-3. `chore(hybrid): drop confirmed-dead code (alias, doi-first heuristic, compare_authors)`
-4. `feat(hybrid): observability counters for fan-out cancel + identity reject`
-5. Re-run bench, append updated `docs/perf-baseline.md`, confirm p95 drop.
+After the next `python benchmarks/verify_reference_baseline.py --profile diagnostic`:
+
+1. p95 should drop from 34 s to under 10 s (mostly the single-SS latency
+   on slow arxiv refs).
+2. p99 should drop similarly (62 → under 15 s).
+3. Total wall-clock should drop another 30-40% (194 → ~120-140 s).
+4. `identity_rejected_count` may still be 0 on this fixture — that doesn't
+   mean the gate is useless, it means the fixture doesn't exercise it.
+5. `fanout_cancelled_count` likely still 0 — the 6 miss-path refs aren't
+   close races.
+
+If any of (1-3) doesn't happen, there's a third bottleneck somewhere
+the sub-agent investigation didn't catch — most likely the
+`_get_latest_arxiv_version_number` HTTP call that still runs even on
+post-fix happy paths (the fix skips the loop but the single latest-version
+fetch happens earlier in the call sequence for the `cited_version` branch).
 
 —
 
 Generated: 2026-05-26. Reviewer: Claude (Sonnet, with PROJECTS.md context).
 Source files reviewed: `enhanced_hybrid_checker.py` (1879 LOC),
-`identity_resolver.py` (522 LOC). Empirical baseline: `docs/perf-baseline.md`
-(2026-05-26 10:52 UTC, 39 refs, SS key set, FlClash proxy).
+`identity_resolver.py` (522 LOC), `semantic_scholar.py` (focused on
+`_check_arxiv_version_update`, lines 557-711).
+Empirical baselines: `docs/perf-baseline.md` (health profile), `docs/perf-diagnostic.md`
+(full 39-ref slow-tail), both post-I3 + I5.

@@ -455,3 +455,35 @@ def test_f11_check_arxiv_version_update_handles_error_sentinel():
     # assert on it here; F-09 covers logger-presence patterns).
     assert matched_version is None
     assert result_errors == errors
+
+
+def test_i2_ss_first_identity_rejection_falls_through_to_fanout():
+    class MatchingChecker:
+        def verify_reference(self, reference):
+            return (
+                {
+                    'title': reference['title'],
+                    'authors': [{'name': name} for name in reference['authors']],
+                    'year': reference['year'],
+                    'venue': reference.get('venue'),
+                },
+                [],
+                'https://doi.org/10.5555/matching-paper',
+            )
+
+    checker = _make_minimal_checker()
+    checker.semantic_scholar = _CompleteButMismatchedChecker()
+    checker.crossref = MatchingChecker()
+
+    reference = {
+        'title': 'A Wholly Unrelated Title About Quantum Computing',
+        'authors': ['Alice Quantum', 'Bob Quantum'],
+        'year': 2024,
+        'venue': 'Nature',
+    }
+
+    result, incomplete = checker._verify_non_arxiv_parallel(reference, [], [])
+
+    assert result[0]['title'] == reference['title']
+    assert incomplete == {}
+    assert checker._identity_rejected_count == 1

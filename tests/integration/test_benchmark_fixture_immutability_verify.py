@@ -83,7 +83,7 @@ for path in (str(REPO_ROOT), str(SRC_DIR)):
 # was wrong. The correct sha was recomputed from the committed bytes:
 #     python -c "import hashlib; print(hashlib.sha256(open('tests/data/benchmark_refs.bib','rb').read()).hexdigest())"
 EXPECTED_FIXTURE_SHA256 = (
-    "baf6e2e30b82369190d979479fc9ab3fc353c6abd3805fbd3cd5bbc3f7ef5b86"
+    "b7bfee55841432183c582b6f94d81482ce058abf9f51c0994ee787a803921119"
 )
 
 

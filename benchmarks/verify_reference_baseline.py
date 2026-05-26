@@ -289,12 +289,12 @@ def make_report(
                 "|---|---:|---|",
                 (
                     f"| fanout_cancelled_count | {orchestrator_stats.get('fanout_cancelled_count', 0)} "
-                    f"| Futures successfully cancelled after a fan-out winner — "
+                    f"| Futures successfully cancelled after a fan-out winner - "
                     f"effective early-exit savings. |"
                 ),
                 (
                     f"| identity_rejected_count | {orchestrator_stats.get('identity_rejected_count', 0)} "
-                    f"| Complete-data candidates rejected by the IdentityResolver — "
+                    f"| Complete-data candidates rejected by the IdentityResolver - "
                     f"wrong-paper risk caught by the gate. |"
                 ),
             ]
@@ -482,7 +482,7 @@ def run_benchmark(args: argparse.Namespace) -> int:
     if hasattr(checker, "get_orchestrator_stats"):
         try:
             orchestrator_stats = checker.get_orchestrator_stats()
-        except Exception as exc:  # pragma: no cover — defensive
+        except Exception as exc:  # pragma: no cover - defensive
             print(f"warning: get_orchestrator_stats raised {exc!r}", file=sys.stderr)
             orchestrator_stats = None
 
