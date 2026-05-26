@@ -573,6 +573,25 @@ class NonArxivReferenceChecker:
         # Extract cited version from reference
         _, cited_version = self._extract_arxiv_id_and_version(reference)
 
+        # Perf gate: the version walk below issues 1 + N HTTP requests to
+        # arxiv.org per SS-verified ArXiv paper (1 for the latest-version
+        # discovery, N for each historical version when there's nothing
+        # better to compare against). The 39-ref baseline showed this
+        # function dominating p95 — papers like T5 (4 versions), Adam
+        # (9 versions), and ViT (multiple versions) absorbed 30-48 s of
+        # sequential HTTP latency PER REF through here.
+        #
+        # The function can only downgrade ``error_type`` entries (lines
+        # 706-708 below filter through ``_convert_errors_to_version_warnings``
+        # which only acts on real errors, not info_type/warning_type). So
+        # when (a) the caller passed in no real errors AND (b) the cite
+        # doesn't specify a particular ``vN``, the walk has nothing to do
+        # and we can skip it entirely. info_type entries (e.g. "should
+        # include arXiv URL") are passed through unchanged either way.
+        real_errors = [e for e in (errors or []) if e.get('error_type')]
+        if not real_errors and not cited_version:
+            return errors, None
+
         # Get the latest version number
         latest_version_num = self._get_latest_arxiv_version_number(arxiv_id)
 
