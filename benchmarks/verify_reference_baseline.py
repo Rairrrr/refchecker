@@ -235,6 +235,7 @@ def make_report(
     results: List[RefResult],
     infrastructure_failure: Optional[str] = None,
     orchestrator_stats: Optional[Dict[str, int]] = None,
+    api_timing: Optional[Dict[str, Dict[str, float]]] = None,
 ) -> str:
     complete_latencies = [r.elapsed_ms for r in results if r.status not in _NON_COMPLETE_STATUSES]
     status_counts = Counter(r.status for r in results)
@@ -306,8 +307,47 @@ def make_report(
                     f"| Complete-data candidates rejected by the IdentityResolver - "
                     f"wrong-paper risk caught by the gate. |"
                 ),
+                (
+                    f"| api_retry_sleep_seconds | {orchestrator_stats.get('api_retry_sleep_seconds', 0):.2f} "
+                    f"| Cumulative time spent in Phase 2 retry sleeps "
+                    f"(I3 capped this from 1+3 retries to 1; counter is the proof of how much remained). |"
+                ),
             ]
         )
+
+    if api_timing:
+        # Sort APIs by total_seconds descending so the biggest wall-clock
+        # consumer is at the top. Drop APIs that were never invoked
+        # (total_seconds == 0) — they just add noise.
+        active_timing = {
+            api: stats for api, stats in api_timing.items() if stats.get('total_seconds', 0) > 0
+        }
+        if active_timing:
+            sorted_apis = sorted(
+                active_timing.items(),
+                key=lambda kv: -kv[1].get('total_seconds', 0),
+            )
+            wall_clock = max(metadata.get('total_wall_seconds') or 0.0, 1e-9)
+            lines.extend(
+                [
+                    "",
+                    "## Per-API timing breakdown",
+                    "Cumulative wall-clock spent inside each checker across all refs. "
+                    "Sum can exceed total wall-clock because the fan-out runs multiple "
+                    "checkers in parallel per ref — what matters is which API takes the "
+                    "longest individual share.",
+                    "",
+                    "| API | Total time | % of run | Semaphore wait |",
+                    "|---|---:|---:|---:|",
+                ]
+            )
+            for api, stats in sorted_apis:
+                total = stats.get('total_seconds', 0.0)
+                sem = stats.get('sem_wait_seconds', 0.0)
+                pct = 100.0 * total / wall_clock
+                lines.append(
+                    f"| {api} | {fmt_seconds(total)} | {pct:.1f}% | {fmt_seconds(sem)} |"
+                )
 
     lines.extend(
         [
@@ -343,11 +383,12 @@ def write_outputs(
     results: List[RefResult],
     infrastructure_failure: Optional[str] = None,
     orchestrator_stats: Optional[Dict[str, int]] = None,
+    api_timing: Optional[Dict[str, Dict[str, float]]] = None,
 ) -> None:
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.json.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(
-        make_report(metadata, results, infrastructure_failure, orchestrator_stats),
+        make_report(metadata, results, infrastructure_failure, orchestrator_stats, api_timing),
         encoding="utf-8",
     )
     payload = {
@@ -361,6 +402,7 @@ def write_outputs(
             "source_breakdown": source_breakdown(results),
         },
         "orchestrator_stats": orchestrator_stats or {},
+        "api_timing": api_timing or {},
         "results": [asdict(result) for result in results],
     }
     args.json.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
@@ -524,7 +566,18 @@ def run_benchmark(args: argparse.Namespace) -> int:
             print(f"warning: get_orchestrator_stats raised {exc!r}", file=sys.stderr)
             orchestrator_stats = None
 
-    write_outputs(args, metadata, results, infrastructure_failure, orchestrator_stats)
+    # Per-API timing breakdown - surfaces which checker consumed the
+    # wall-clock budget. Future perf work can pinpoint targets directly
+    # instead of inferring from attempted_sources + per-ref elapsed_ms.
+    api_timing: Optional[Dict[str, Dict[str, float]]] = None
+    if hasattr(checker, "get_api_timing_breakdown"):
+        try:
+            api_timing = checker.get_api_timing_breakdown()
+        except Exception as exc:  # pragma: no cover - defensive
+            print(f"warning: get_api_timing_breakdown raised {exc!r}", file=sys.stderr)
+            api_timing = None
+
+    write_outputs(args, metadata, results, infrastructure_failure, orchestrator_stats, api_timing)
     print(
         "Benchmark complete: "
         f"{len(results)} refs, p50={fmt_ms(percentile([r.elapsed_ms for r in results if r.status not in _NON_COMPLETE_STATUSES], 50))}, "

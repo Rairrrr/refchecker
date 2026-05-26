@@ -1976,6 +1976,41 @@ class EnhancedHybridReferenceChecker:
             return {
                 'fanout_cancelled_count': self._fanout_cancelled_count,
                 'identity_rejected_count': self._identity_rejected_count,
+                'api_retry_sleep_seconds': self._api_retry_sleep_time,
+            }
+
+    def get_api_timing_breakdown(self) -> Dict[str, Dict[str, float]]:
+        """Return per-API accumulated wall-clock + semaphore-wait time.
+
+        The verify path already maintains ``_api_total_time`` and
+        ``_api_sem_wait_time`` as lock-guarded dicts (one entry per
+        checker key plus any local DB keys discovered at construction).
+        Surface them as a snapshot so callers — primarily the benchmark
+        harness — can show *which* API consumed the wall-clock budget
+        without rereading per-ref attempted_sources data.
+
+        Returns:
+            {api_name: {'total_seconds': float, 'sem_wait_seconds': float}}
+
+            ``total_seconds`` is the cumulative wall-clock spent inside
+            ``_try_api`` for the API across all ``verify_reference``
+            calls (network + processing + per-call retries inside the
+            checker, but NOT the orchestrator-level Phase 2 retry sleep
+            — that's the global ``api_retry_sleep_seconds`` field on
+            ``get_orchestrator_stats``).
+
+            ``sem_wait_seconds`` is the cumulative time spent waiting
+            on the per-API semaphore. In single-ref interactive mode
+            this stays at zero; in bulk concurrent mode it surfaces
+            when API contention is the bottleneck.
+        """
+        with self._api_time_lock:
+            return {
+                api: {
+                    'total_seconds': self._api_total_time.get(api, 0.0),
+                    'sem_wait_seconds': self._api_sem_wait_time.get(api, 0.0),
+                }
+                for api in self._api_total_time
             }
 
     def log_performance_summary(self):
