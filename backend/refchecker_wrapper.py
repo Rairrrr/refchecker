@@ -561,7 +561,11 @@ class ProgressRefChecker:
             "warnings": [],
             "suggestions": [],
             "authoritative_urls": [],
-            "corrected_reference": None
+            "corrected_reference": None,
+            # Schema-parity with _format_verification_result: every result
+            # dict carries the same keys so downstream consumers can use
+            # direct indexing without defending against the error path.
+            "hallucination_assessment": None,
         }
 
     async def emit_progress(self, event_type: str, data: Dict[str, Any]):
@@ -1339,7 +1343,20 @@ class ProgressRefChecker:
             
             return ([], None)
         except Exception as e:
+            # Surface the failure to the frontend instead of silently
+            # falling back to PDF extraction. Previously a BibTeX parser
+            # regression looked identical to a paper with no BibTeX
+            # source — the ERROR log line was the only signal. Now the
+            # user sees a progress event explaining the fallback so
+            # quality degradation is visible.
             logger.error(f"Error extracting references from BibTeX: {e}")
+            try:
+                await self.emit_progress("extracting", {
+                    "message": f"BibTeX 解析失败（{type(e).__name__}），回退到 PDF 提取"
+                })
+            except Exception:
+                # emit_progress failures must not mask the underlying error
+                pass
             return ([], None)
 
     async def _check_reference(self, reference: Dict[str, Any], index: int) -> Dict[str, Any]:
