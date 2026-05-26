@@ -2,14 +2,15 @@
 
 ## Run metadata
 - Profile: diagnostic
-- Generated: 2026-05-26T12:31:55+00:00
+- Generated: 2026-05-26T15:34:52+00:00
 - Fixture: `E:\CodeStudy\AI-Illusion\refchecker-src\tests\data\benchmark_refs.bib`
 - Fixture entries: 39
-- Fixture sha256: `b7bfee55841432183c582b6f94d81482ce058abf9f51c0994ee787a803921119`
+- Fixture sha256: `0f8c45a4c8d902dd6e5bfbd7e9e0fee4c1c9175bd48a4df030ffcc4796cfdf8b`
 - Semantic Scholar key present: True
 - Cache state: warm
 - Cache directory: `C:\Users\Administrator\AppData\Local\Temp\refchecker-benchmark-cache`
 - Fast-exit heuristic threshold: 3000.0 ms
+- Per-ref harness timeout: 30.0 s (excluded from p50/p95/p99 on timeout)
 - Infrastructure status: one or more references skipped/failed due infrastructure or exception
 
 ## Summary stats
@@ -17,56 +18,69 @@
 |---|---:|
 | Total references | 39 |
 | Completed references | 38 |
-| Total wall-clock | 182.27 s |
-| p50 latency | 1,449.7 ms |
-| p95 latency | 10,607.3 ms |
-| p99 latency | 20,602.3 ms |
-| Fast-exit heuristic hits | 21 |
+| Total wall-clock | 100.73 s |
+| p50 latency | 860.7 ms |
+| p95 latency | 7,744.3 ms |
+| p99 latency | 13,545.3 ms |
+| Fast-exit heuristic hits | 32 |
 
 ## Status breakdown
 | Status | Count |
 |---|---:|
-| skipped | 1 |
+| harness_timeout | 1 |
 | unverified | 6 |
 | verified | 32 |
 
 ## Per-source breakdown
 | Source | Count | Median latency |
 |---|---:|---:|
-| arxiv_citation | 3 | 948.2 ms |
-| semantic_scholar | 36 | 1,540.7 ms |
+| doi | 4 | 9,878.2 ms |
+| semantic_scholar | 35 | 739.4 ms |
 
 ## Histogram
 ```text
-1.4 ms - 2,554.0 ms | ################################ 22
-2,554.0 ms - 5,106.7 ms | ####### 5
-5,106.7 ms - 7,659.4 ms | # 1
-7,659.4 ms - 10,212.0 ms | ######### 6
-10,212.0 ms - 12,764.7 ms | #### 3
-12,764.7 ms - 15,317.3 ms |  0
-15,317.3 ms - 17,870.0 ms |  0
-17,870.0 ms - 20,422.7 ms |  0
-20,422.7 ms - 22,975.3 ms |  0
-22,975.3 ms - 25,528.0 ms | # 1
+1.3 ms - 1,358.6 ms | ################################ 28
+1,358.6 ms - 2,715.8 ms | ###### 5
+2,715.8 ms - 4,073.1 ms |  0
+4,073.1 ms - 5,430.3 ms | # 1
+5,430.3 ms - 6,787.6 ms | ## 2
+6,787.6 ms - 8,144.8 ms |  0
+8,144.8 ms - 9,502.1 ms |  0
+9,502.1 ms - 10,859.3 ms |  0
+10,859.3 ms - 12,216.6 ms |  0
+12,216.6 ms - 13,573.8 ms | ## 2
 ```
 
 ## Orchestrator observability
 | Counter | Value | Reading |
 |---|---:|---|
-| fanout_cancelled_count | 0 | Futures successfully cancelled after a fan-out winner - effective early-exit savings. |
+| fanout_cancelled_count | 2 | Fan-out orchestration calls that early-returned before waiting on all submitted futures (I9 + non-arxiv winner short-circuit). |
 | identity_rejected_count | 0 | Complete-data candidates rejected by the IdentityResolver - wrong-paper risk caught by the gate. |
+| api_retry_sleep_seconds | 2.08 | Cumulative time spent in Phase 2 retry sleeps (I3 capped this from 1+3 retries to 1; counter is the proof of how much remained). |
+
+## Per-API timing breakdown
+Cumulative wall-clock spent inside each checker across all refs. Sum can exceed total wall-clock because the fan-out runs multiple checkers in parallel per ref — what matters is which API takes the longest individual share.
+
+| API | Total time | % of run | Semaphore wait |
+|---|---:|---:|---:|
+| semantic_scholar | 40.17 s | 39.9% | 0.00 s |
+| crossref | 4.75 s | 4.7% | 0.00 s |
+| openalex | 3.84 s | 3.8% | 0.00 s |
+| arxiv_citation | 2.74 s | 2.7% | 0.00 s |
+| dblp | 0.19 s | 0.2% | 0.00 s |
+| acl_anthology | 0.05 s | 0.0% | 0.00 s |
 
 ## Top 5 slowest individual refs
 | # | Key | Status | Source | Latency | Fast exit | Error summary |
 |---:|---|---|---|---:|---|---|
-| 37 | `fake9999arxiv` | skipped | arxiv_citation | 31,457.4 ms | false | unverified: All available checkers failed: ArXiv: Could not fetch ArXiv BibTeX for 9999.99999; Semantic Scholar API failed: arxiv_api_network_error; url: Non-existent web page: https://arxiv.org/abs/9999.99999 |
-| 4 | `goodfellow2014gan` | unverified | semantic_scholar | 25,528.0 ms | false | unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic; checker failures: OpenReview: 'NoneType' object has no attribute 'strip' |
-| 36 | `fake2019sparse_retraining` | unverified | semantic_scholar | 12,215.2 ms | false | unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic, OpenReview |
-| 39 | `fake2019self_organizing_transformers` | unverified | semantic_scholar | 10,323.6 ms | false | unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic, OpenReview |
-| 38 | `fake2017goodfellow_rl` | unverified | semantic_scholar | 10,282.5 ms | false | unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic, OpenReview |
+| 37 | `fake9999arxiv` | harness_timeout | semantic_scholar | 30,005.5 ms | false | harness_timeout: verify_reference exceeded --per-ref-timeout (30.0s); excluded from p50/p95/p99 |
+| 39 | `fake2019self_organizing_transformers` | unverified | doi | 13,573.8 ms | false | unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic, OpenReview; url: Non-existent web page: https://doi.org/10.0000/fake.self.organizing.transformers |
+| 36 | `fake2019sparse_retraining` | unverified | doi | 13,496.8 ms | false | unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic, OpenReview; url: Non-existent web page: https://doi.org/10.0000/fake.pruning.2019 |
+| 4 | `goodfellow2014gan` | unverified | semantic_scholar | 6,729.2 ms | false | unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic; checker failures: OpenReview: 'NoneType' object has no attribute 'strip' |
+| 38 | `fake2017goodfellow_rl` | unverified | doi | 6,259.6 ms | false | unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic, OpenReview; url: Non-existent web page: https://doi.org/10.0000/fake.goodfellow.rl |
 
 ## Reproducing
 ```powershell
 cd E:\CodeStudy\AI-Illusion\refchecker-src
-python benchmarks\verify_reference_baseline.py --profile diagnostic
+python benchmarks\verify_reference_baseline.py --profile diagnostic --per-ref-timeout 30.0
 ```
