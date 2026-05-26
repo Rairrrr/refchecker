@@ -35,6 +35,7 @@ from backend.concurrency import create_limiter, get_default_max_concurrent
 from backend.auth import is_multiuser_mode
 from backend.database import get_data_dir
 
+from refchecker.utils.gbt7714_parser import is_gbt7714_format, parse_gbt7714_references
 from refchecker.utils.text_utils import extract_latex_references
 from refchecker.utils.url_utils import extract_arxiv_id_from_url, construct_semantic_scholar_url
 from refchecker.services.pdf_processor import PDFProcessor
@@ -882,6 +883,24 @@ class ProgressRefChecker:
                         arxiv_source_references = refs_result[0]
                         set_extraction_method('bib')  # Mark as bib extraction
                         logger.info(f"Extracted {len(arxiv_source_references)} references from pasted BibTeX content")
+                # Check if the pasted text is GB/T 7714 numbered references
+                # (Chinese national standard — common in domestic academic
+                # writing, looks like ``[1] Li T, et al. Title[J]. Venue,
+                # 2024, 11(5): 5815-5827.``). The detector requires both a
+                # numbered-line opener AND a bracketed type marker, so a
+                # plain numbered list is not misclassified.
+                elif is_gbt7714_format(paper_text):
+                    logger.info("Detected GB/T 7714 format in pasted text")
+                    gbt_refs = parse_gbt7714_references(paper_text)
+                    if gbt_refs:
+                        arxiv_source_references = [
+                            _normalize_reference_fields(r) for r in gbt_refs
+                        ]
+                        set_extraction_method('gbt7714')
+                        logger.info(
+                            f"Extracted {len(arxiv_source_references)} "
+                            f"references from pasted GB/T 7714 content"
+                        )
                 # Fallback: Try BibTeX parsing anyway for partial/malformed content
                 # This handles cases like incomplete paste, or BibTeX-like content without standard entry types
                 elif any(marker in paper_text for marker in ['title={', 'author={', 'year={', 'eprint={', '@']):
