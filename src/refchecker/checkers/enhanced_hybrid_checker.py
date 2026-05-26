@@ -455,17 +455,7 @@ class EnhancedHybridReferenceChecker:
             # Release per-API semaphore so other refs can use this API
             if sem is not None:
                 sem.release()
-    
-    def _should_try_doi_apis_first(self, reference: Dict[str, Any]) -> bool:
-        """
-        Determine if we should prioritize DOI-based APIs (CrossRef) for this reference
-        """
-        # Check if reference has DOI information
-        has_doi = (reference.get('doi') or 
-                  (reference.get('url') and ('doi.org' in reference['url'] or 'doi:' in reference['url'])) or
-                  (reference.get('raw_text') and ('doi' in reference['raw_text'].lower())))
-        return has_doi
-    
+
     def _is_data_complete(self, verified_data: Dict[str, Any], reference: Dict[str, Any]) -> bool:
         """
         Check if the verified data is sufficiently complete for the reference verification
@@ -1623,28 +1613,10 @@ class EnhancedHybridReferenceChecker:
                 failed_api['failure_detail'] = retry_failure_detail
                 failed_api['active'] = retry_failure_type not in ('none', 'not_found')
                 
-                # For Semantic Scholar, try additional retries with increasing delays
-                if api_name == 'semantic_scholar' and not success:
-                    for retry_attempt in range(2):  # Additional 2 retries for Semantic Scholar
-                        retry_delay = delay * (self.retry_backoff_factor ** (retry_attempt + 1))
-                        retry_delay = min(retry_delay, self.max_retry_delay)
-                        retry_jitter = retry_delay * 0.25 * (2 * random.random() - 1)
-                        final_retry_delay = max(1.0, retry_delay + retry_jitter)
-                        
-                        logger.debug(f"Enhanced Hybrid: Additional Semantic Scholar retry {retry_attempt + 2} after {final_retry_delay:.1f}s")
-                        time.sleep(final_retry_delay)
-                        with self._api_time_lock:
-                            self._api_retry_sleep_time += final_retry_delay
-                        
-                        self._append_attempted_api(attempted_apis, api_name)
-                        verified_data, errors, url, success, retry_failure_type, retry_failure_detail = self._try_api(api_name, api_instance, reference, is_retry=True)
-                        if success:
-                            logger.debug(f"Enhanced Hybrid: {api_name} succeeded on retry {retry_attempt + 2} (delay: {final_retry_delay:.1f}s)")
-                            return verified_data, errors, url
-
-                        failed_api['failure_type'] = retry_failure_type
-                        failed_api['failure_detail'] = retry_failure_detail
-                        failed_api['active'] = retry_failure_type not in ('none', 'not_found')
+                # Semantic Scholar used to get two additional Phase 2 retries.
+                # The 39-ref baseline showed those extra attempts dominated
+                # p95/p99 latency, so SS now uses the same single retry budget
+                # as every other remote source.
         
         # PHASE 3: If all APIs failed or returned incomplete data, use best available incomplete data as fallback
         incomplete_results = [r for r in [crossref_result, openalex_result] if r is not None]
@@ -1866,13 +1838,3 @@ class EnhancedHybridReferenceChecker:
             # Use the centralized normalization function from text_utils
             from refchecker.utils.text_utils import normalize_paper_title as normalize_title
             return normalize_title(title)
-    
-    def compare_authors(self, cited_authors: List[str], correct_authors: List[Any]) -> Tuple[bool, str]:
-        """
-        Compare author lists (delegates to shared utility)
-        """
-        from refchecker.utils.text_utils import compare_authors
-        return compare_authors(cited_authors, correct_authors)
-
-# Backward compatibility alias
-HybridReferenceChecker = EnhancedHybridReferenceChecker
