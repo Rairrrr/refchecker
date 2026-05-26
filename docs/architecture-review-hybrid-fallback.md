@@ -64,6 +64,13 @@ p50 2.62 s / p95 34.00 s / wall-clock 194.53 s to p50 0.92 s / p95 22.20 s
 / wall-clock 183.10 s. The remaining p95 is now dominated by ArXiv BibTeX
 fetch failures and network timeouts, not the historical-version loop.
 
+**Post-I8 rerun**: the next fix made ArXiv enrichment best-effort for
+existence-first verification. Field-only SS diffs no longer trigger version
+walks, and ArXiv BibTeX/export API requests use an 8 s timeout. Health is now
+p50 0.66 s / p95 9.41 s / wall-clock 62.73 s. Diagnostic is now p50 1.45 s /
+p95 10.61 s / wall-clock 182.27 s. The remaining diagnostic tail is mostly
+fabricated/missing references plus one explicit invalid ArXiv ID.
+
 ### Other gates landed this session
 
 - `1df5501 fix(hybrid): apply IdentityResolver gate on SS-first happy path
@@ -78,7 +85,7 @@ fetch failures and network timeouts, not the historical-version loop.
 | # | Component | Verdict | Empirical signal | Status |
 |---|---|---|---|---|
 | 1 | Phase 2 SS retry budget (1 + 3 retries × exp backoff) | **Cap to 1** — saves wall-clock and p50, but not p95 | Pre: wall=687 s, p50=5.4 s. Post: wall=194 s (-72%), p50=2.6 s (-52%). p95 unchanged at 34-43 s — confirms retries were not the p95 driver. | **Landed `c2cacad`** |
-| 7 | `_check_arxiv_version_update` sequential historical-version walk | **Gate on real error_type entries** — real but partial p95 driver | Post-I7 diagnostic p50 improved 2.62 s → 0.92 s and p95 improved 34.00 s → 22.20 s. Remaining tail comes from ArXiv BibTeX fetch failures/timeouts. | **Landed `6f26fb0`; rerun captured** |
+| 7 | `_check_arxiv_version_update` sequential historical-version walk | **Gate on title errors only** — p95 mostly fixed | Post-I8 health p95 is 9.41 s and diagnostic p95 is 10.61 s. Field-only author/year/venue differences no longer spend network time on historical-version checks. | **Landed `6f26fb0` + current I8 patch** |
 | 2 | IdentityResolver gate placement | **Tighten on SS-first happy path** | Original 39-ref baseline showed wrong-paper risk on the SS-first fast path bypassing the gate that fan-out applies. | **Landed `1df5501`** |
 | 3 | `_verify_arxiv_parallel` (2-way) | **Rename + remove dead F-08 guard** | Only 2 refs were classified as arxiv-path in the original 39-ref run; sample too small to redesign. | Deferred — non-blocking |
 | 4 | `_verify_non_arxiv_parallel` 5-way fan-out | **Keep** | Genuine `as_completed + cancel + shutdown(wait=False)`. Fires for the 15% miss path. `fanout_cancelled_count=0` on the post-I3 rerun means the race always finishes after every future has already started — but that's a workload characteristic, not a design defect. | Keep |
@@ -544,6 +551,7 @@ is what actually happened.
 | `d64f4ee` | Observability counters + bench profile mode | `fanout_cancelled_count` / `identity_rejected_count` exposed via `get_orchestrator_stats()`; bench surfaces them in the markdown report and JSON sidecar. |
 | `1df5501` | I2 (IdentityResolver gate on SS-first happy path) | Correctness only — fixture shows `identity_rejected_count = 0` so no observable latency change. The gate is still the right defense. |
 | `6f26fb0` | **I7 (real but partial p95 driver)** — gate `_check_arxiv_version_update` on real `error_type` entries | Diagnostic p50 improved 2.62 s → 0.92 s and p95 improved 34.00 s → 22.20 s. Health p50 improved 1.38 s → 0.89 s and p95 improved 40.83 s → 23.38 s. |
+| current I8 patch | ArXiv enrichment fast-fail + field-only version lookup skip | Health p95 improved 23.38 s → 9.41 s and wall-clock 163.97 s → 62.73 s. Diagnostic p95 improved 22.20 s → 10.61 s. |
 
 ### Calibrating the original prediction
 
@@ -594,6 +602,23 @@ runs still logged failed fetches for `1409.0473`, `1303.5778`, `1609.02907`,
 `9999.99999`, `2103.00020`, `1706.02216`, and `1802.05365`. Next performance
 work should reduce those timeout budgets or make the arxiv enrichment path
 best-effort when SS has already verified existence.
+
+### What the post-I8 rerun showed
+
+After lowering ArXiv fetch timeouts and restricting Semantic Scholar version
+walks to title errors:
+
+1. Health p50 improved from 0.89 s to 0.66 s; p95 improved from 23.38 s to
+   9.41 s; wall-clock improved from 163.97 s to 62.73 s.
+2. Diagnostic p50 moved from 0.92 s to 1.45 s, but p95 improved from 22.20 s
+   to 10.61 s and p99 improved from 27.80 s to 20.60 s.
+3. The remaining diagnostic slow refs are mostly intentionally fake or missing
+   references, plus `fake9999arxiv`, which still costs around 31 s because
+   multiple independent failure paths are exercised.
+4. Next performance work should focus on `_verify_arxiv_parallel` itself:
+   it submits ArXiv Citation and Semantic Scholar together but waits for both
+   futures before reading either result, so it still cannot early-exit when SS
+   has already verified the explicit ArXiv ID.
 
 —
 

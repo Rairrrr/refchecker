@@ -65,16 +65,18 @@ class ArXivCitationChecker:
     and logs warnings when the cited version differs from the latest.
     """
     
-    def __init__(self, timeout: int = 30):
+    def __init__(self, timeout: float = 8.0, version_check_timeout: float = 12.0):
         """
         Initialize the ArXiv Citation Checker.
         
         Args:
             timeout: HTTP request timeout in seconds
+            version_check_timeout: maximum time to spend walking historical versions
         """
         self.base_url = "https://arxiv.org/bibtex"
         self.abs_url = "https://arxiv.org/abs"
         self.timeout = timeout
+        self.version_check_timeout = version_check_timeout
         self.rate_limiter = ArXivRateLimiter.get_instance()
         
         # Pattern to extract arXiv IDs from various URL formats
@@ -793,7 +795,7 @@ class ArXivCitationChecker:
             # Add timeout for version checking (30 seconds max)
             # This prevents blocking when rate-limited with many concurrent ArXiv requests
             version_check_start = time.time()
-            VERSION_CHECK_TIMEOUT = 30.0
+            VERSION_CHECK_TIMEOUT = self.version_check_timeout
             
             # Check historical versions (1 to latest-1)
             # Start from newest historical version (more likely to match recent citations)

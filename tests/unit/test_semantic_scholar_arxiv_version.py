@@ -166,6 +166,35 @@ class TestArxivVersionCheck(unittest.TestCase):
         self.assertIsNone(matched_version)
         self.assertEqual(result_errors, errors)
 
+    @patch.object(NonArxivReferenceChecker, '_get_latest_arxiv_version_number')
+    def test_field_only_errors_skip_version_lookup(self, mock_get_latest):
+        mock_get_latest.return_value = 5
+
+        reference = {
+            'url': 'https://arxiv.org/abs/1706.02216',
+            'title': 'Inductive Representation Learning on Large Graphs',
+            'authors': ['William L. Hamilton', 'Rex Ying', 'Jure Leskovec'],
+        }
+        paper_data = {
+            'title': 'Inductive Representation Learning on Large Graphs',
+            'authors': [{'name': 'William L. Hamilton'}, {'name': 'Z. Ying'}],
+        }
+        errors = [
+            {'error_type': 'author', 'error_details': 'Author 2 mismatch'},
+            {'info_type': 'url', 'info_details': 'Reference could include arXiv URL'},
+        ]
+
+        result_errors, matched_version = self.checker._check_arxiv_version_update(
+            reference,
+            paper_data,
+            '1706.02216',
+            errors,
+        )
+
+        mock_get_latest.assert_not_called()
+        self.assertIsNone(matched_version)
+        self.assertEqual(result_errors, errors)
+
     @patch.object(NonArxivReferenceChecker, '_fetch_arxiv_version_metadata')
     @patch.object(NonArxivReferenceChecker, '_get_latest_arxiv_version_number')
     def test_no_inferred_version_update_when_authors_have_low_overlap(self, mock_get_latest, mock_fetch_version):

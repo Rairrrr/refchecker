@@ -433,6 +433,22 @@ class TestRateLimiting:
             # Rate limiter should NOT be called for web page fetches
             mock_rate_limiter.wait.assert_not_called()
 
+    @patch('refchecker.utils.arxiv_rate_limiter.requests.get')
+    def test_bibtex_fetch_uses_fast_timeout(self, mock_get):
+        mock_get.return_value = Mock(
+            status_code=200,
+            text='@misc{test, title={Test}}',
+            raise_for_status=Mock()
+        )
+
+        checker = ArXivCitationChecker()
+        from refchecker.utils.arxiv_rate_limiter import _arxiv_cache
+        _arxiv_cache._cache.clear()
+
+        checker.fetch_bibtex('2301.12345')
+
+        assert mock_get.call_args.kwargs['timeout'] <= 8.0
+
 
 class TestVersionMatchScore:
     """Tests for _calculate_match_score ensuring version matches require author overlap."""

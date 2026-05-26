@@ -251,6 +251,20 @@ def test_arxiv_api_does_not_set_flag_on_parse_failure(checker):
 
     assert result is None
     assert checker._api_failed is False
+
+
+def test_arxiv_api_uses_fast_timeout(checker):
+    seen = {}
+
+    def fake_get(_url, **kwargs):
+        seen.update(kwargs)
+        return _MockResponse(200, text="<not-xml>")
+
+    with patch("refchecker.checkers.semantic_scholar.requests.get", fake_get):
+        result = checker._get_paper_from_arxiv_api("2507.08846")
+
+    assert result is None
+    assert seen["timeout"] <= 8.0
     assert checker._failure_reason is None
 
 

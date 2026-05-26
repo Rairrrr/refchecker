@@ -90,7 +90,8 @@ class NonArxivReferenceChecker:
         # ArXiv rate limiter for version checks
         self.arxiv_rate_limiter = ArXivRateLimiter.get_instance()
         self.arxiv_abs_url = "https://arxiv.org/abs"
-        self.arxiv_timeout = 30
+        self.arxiv_timeout = 8.0
+        self.arxiv_api_timeout = 8.0
 
     @property
     def _session(self) -> requests.Session:
@@ -581,15 +582,14 @@ class NonArxivReferenceChecker:
         # (9 versions), and ViT (multiple versions) absorbed 30-48 s of
         # sequential HTTP latency PER REF through here.
         #
-        # The function can only downgrade ``error_type`` entries (lines
-        # 706-708 below filter through ``_convert_errors_to_version_warnings``
-        # which only acts on real errors, not info_type/warning_type). So
-        # when (a) the caller passed in no real errors AND (b) the cite
-        # doesn't specify a particular ``vN``, the walk has nothing to do
-        # and we can skip it entirely. info_type entries (e.g. "should
-        # include arXiv URL") are passed through unchanged either way.
+        # In the existence-first verdict model, field-only mismatches
+        # (author/year/venue) are downgraded to info after verification.
+        # A network version walk is only worth doing when title identity is
+        # at stake; info_type/warning_type entries and field-only error_type
+        # entries are passed through unchanged.
         real_errors = [e for e in (errors or []) if e.get('error_type')]
-        if not real_errors and not cited_version:
+        title_errors = [e for e in real_errors if e.get('error_type') == 'title']
+        if not title_errors:
             return errors, None
 
         # Get the latest version number
@@ -1398,7 +1398,7 @@ class NonArxivReferenceChecker:
             arxiv_url = f"https://export.arxiv.org/api/query?id_list={arxiv_id}"
             logger.debug(f"Querying ArXiv API: {arxiv_url}")
             
-            response = requests.get(arxiv_url, timeout=30)
+            response = requests.get(arxiv_url, timeout=self.arxiv_api_timeout)
             response.raise_for_status()
             
             # Parse XML response
