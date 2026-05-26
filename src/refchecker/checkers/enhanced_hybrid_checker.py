@@ -30,7 +30,7 @@ import random
 import requests
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import CancelledError, ThreadPoolExecutor, as_completed
 from importlib import import_module
 from typing import Dict, List, Tuple, Optional, Any
 
@@ -649,7 +649,34 @@ class EnhancedHybridReferenceChecker:
         ss_result = None
         
         for name, future in futures.items():
-            verified_data, errors, url, success, failure_type, failure_detail = future.result()
+            # F-08: Mirror the try/except pattern used by
+            # _verify_non_arxiv_parallel — a CancelledError (or any other
+            # exception) propagating from future.result() during pool
+            # shutdown otherwise surfaces as check_failed instead of being
+            # recorded as a tracked failure. ``CancelledError`` inherits
+            # from ``BaseException`` in Python 3.8+, so we catch it
+            # alongside ``Exception`` explicitly.
+            if future.cancelled():
+                # Cancelled before it could run — nothing to record.
+                continue
+            try:
+                verified_data, errors, url, success, failure_type, failure_detail = future.result()
+            except (Exception, CancelledError) as exc:
+                logger.debug(
+                    f"Enhanced Hybrid: {name} future raised: {exc}"
+                )
+                instance = self.arxiv_citation if name == 'arxiv_citation' else self.semantic_scholar
+                failed_apis.append({
+                    'name': name,
+                    'instance': instance,
+                    'failure_type': 'other',
+                    'failure_detail': self._format_failure_detail(
+                        name, 'other', str(exc) or None,
+                    ),
+                    'active': True,
+                })
+                continue
+
             if name == 'arxiv_citation':
                 if success:
                     arxiv_result = (verified_data, errors, url)
@@ -797,7 +824,10 @@ class EnhancedHybridReferenceChecker:
             decision = is_acceptable_candidate(cited_for_resolver, verified_data)
             return bool(decision.accepted)
         except Exception as exc:  # pragma: no cover — defensive
-            logger.debug(
+            # F-10: Surface utility exceptions (e.g. Unicode normalization
+            # errors in calculate_title_similarity) at WARNING so they're
+            # visible in production without enabling DEBUG-level logs.
+            logger.warning(
                 f"Enhanced Hybrid: identity resolver raised {exc!r}; "
                 f"treating candidate as unacceptable"
             )
@@ -984,14 +1014,35 @@ class EnhancedHybridReferenceChecker:
                 # last_crossref_result / last_openalex_result for Phase 3.
                 if complete_but_unacceptable:
                     complete_by_name = dict(complete_but_unacceptable)
+                    best_name = None
                     for preferred in priority:
                         if preferred in complete_by_name:
+                            best_name = preferred
                             logger.debug(
                                 f"Enhanced Hybrid: no source produced an "
                                 f"acceptable candidate; best non-rejected "
                                 f"by priority was {preferred}"
                             )
                             break
+                    # F-03: Surface the near-miss in ``failed_apis`` so the
+                    # final "unverified" error detail mentions that a
+                    # candidate was found and rejected by the identity
+                    # resolver (title/author mismatch), instead of saying
+                    # "not found anywhere". Distinguishes a fabricated
+                    # citation from real-but-mislabelled metadata.
+                    if best_name is not None:
+                        failed_apis.append({
+                            'name': best_name,
+                            'instance': api_instance_lookup.get(best_name),
+                            'failure_type': 'identity_rejected',
+                            'failure_detail': self._format_failure_detail(
+                                best_name,
+                                'other',
+                                'found a candidate but identity resolver '
+                                'rejected it (title/author mismatch)',
+                            ),
+                            'active': True,
+                        })
             finally:
                 # wait=False so cancelled futures don't hold us up; running
                 # futures will still finish in the background (the pool
@@ -1661,7 +1712,27 @@ class EnhancedHybridReferenceChecker:
                         })
                     return None, errors_out, wp_url
             except Exception as exc:
+                # F-05: Record the webpage-checker failure in ``failed_apis``
+                # so the unverified error detail mentions it. Previously the
+                # failure was only visible at DEBUG-level logs.
+                self._append_attempted_api(attempted_apis, 'webpage')
+                failed_apis.append({
+                    'name': 'webpage',
+                    'failure_type': 'other',
+                    'failure_detail': self._format_failure_detail(
+                        'webpage', 'other', str(exc) or None,
+                    ),
+                    'active': True,
+                })
                 logger.debug(f"Enhanced Hybrid: Web page verification failed: {exc}")
+                # Rebuild the unverified-error summary now that the webpage
+                # failure has been recorded, so the user sees it in the
+                # final error detail.
+                active_failures = [api for api in failed_apis if api.get('active', True)]
+                failed_api_names = {api['name'] for api in active_failures}
+                failure_reason = self._build_unverified_error_details(attempted_apis, active_failures)
+                sources_checked = len(attempted_apis)
+                sources_negative = len([api_name for api_name in attempted_apis if api_name not in failed_api_names])
 
         return None, [{
             'error_type': 'unverified',

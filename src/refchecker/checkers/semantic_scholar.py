@@ -465,22 +465,47 @@ class NonArxivReferenceChecker:
         
         return None, None
     
-    def _get_latest_arxiv_version_number(self, arxiv_id: str) -> Optional[int]:
+    def _get_latest_arxiv_version_number(self, arxiv_id: str) -> Union[int, str, None]:
         """
         Get the latest version number for an ArXiv paper.
-        
+
         Args:
             arxiv_id: ArXiv ID without version
-            
+
         Returns:
-            Latest version number as integer, or None if couldn't determine
+            Tri-state sentinel:
+              - int: latest version number (>= 1)
+              - None: HTML fetched but no ``[vN]`` markers found (single
+                version case; genuine "no further versions")
+              - ``"error"``: fetch failed (network / HTTP error). Lets the
+                caller distinguish "ArXiv HTML temporarily unreachable"
+                from "ArXiv confirms only one version exists" so a network
+                outage doesn't get treated as a single-version answer.
         """
         url = f"{self.arxiv_abs_url}/{arxiv_id}"
-        
+
+        # F-11: ``arxiv_cached_get`` returns None for both 404 and
+        # network/RequestException. The 404 path caches the response
+        # (status=404); the network-failure path doesn't cache. We
+        # use that asymmetry to distinguish "ArXiv HTML unreachable"
+        # from "ArXiv confirmed no abs page (404)".
+        from refchecker.utils.arxiv_rate_limiter import _arxiv_cache
         text = arxiv_cached_get(url, timeout=self.arxiv_timeout)
         if text is None:
+            cached = _arxiv_cache.get(url)
+            if cached is None:
+                # No cache entry → ``arxiv_cached_get`` returned None
+                # because of RequestException. The fetch failed.
+                logger.debug(
+                    f"_get_latest_arxiv_version_number: fetch failed for "
+                    f"{url}; returning 'error' sentinel"
+                )
+                return "error"
+            # Cached as 404 (or some other non-200 status that yielded
+            # no text). Treat as "no version info available" — a single
+            # version is the safe assumption.
             return None
-        
+
         versions = re.findall(r'\[v(\d+)\]', text)
         if versions:
             return max(int(v) for v in versions)
@@ -547,10 +572,23 @@ class NonArxivReferenceChecker:
         """
         # Extract cited version from reference
         _, cited_version = self._extract_arxiv_id_and_version(reference)
-        
+
         # Get the latest version number
         latest_version_num = self._get_latest_arxiv_version_number(arxiv_id)
-        
+
+        # F-11: ``_get_latest_arxiv_version_number`` returns the string
+        # sentinel ``"error"`` when the ArXiv HTML fetch failed (network /
+        # HTTP error). Log it explicitly so an ArXiv outage doesn't get
+        # silently treated the same way as "single-version paper".
+        if latest_version_num == "error":
+            logger.debug(
+                f"_check_arxiv_version_update: could not fetch ArXiv "
+                f"version metadata for {arxiv_id}; returning original "
+                f"errors unchanged (cannot tell whether this is a "
+                f"version update)"
+            )
+            return errors, None
+
         if not latest_version_num or latest_version_num <= 1:
             # Only one version exists or couldn't determine
             return errors, None

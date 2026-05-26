@@ -39,9 +39,12 @@ Public surface:
   never needs them.
 """
 
+import logging
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple, Union
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -441,8 +444,15 @@ class IdentityResolver:
                 scored.append((score_f, candidate))
             elif isinstance(entry, dict):
                 scored.append((0.0, entry))
-            # Silently skip malformed entries — we don't want a single
-            # bad row from an upstream API to derail the whole resolve.
+            else:
+                # F-09: Skip malformed entries — we don't want a single
+                # bad row from an upstream API to derail the whole resolve
+                # — but log it so schema drift in upstream responses is
+                # visible at DEBUG level.
+                logger.debug(
+                    "identity_resolver.resolve: skipping malformed entry "
+                    f"(type={type(entry).__name__})"
+                )
 
         if not scored:
             return None
