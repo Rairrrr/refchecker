@@ -26,15 +26,22 @@ Rule precedence (intentional):
   least one cited author overlaps the candidate's author list.
 
 Public surface:
-- ``is_acceptable_candidate``  — module-level helper (kept for backward
-  compatibility; other modules import this directly).
-- ``IdentityResolver``         — class-based orchestrator that picks the
-  best accepted candidate from a list. Use this when you have multiple
-  candidates to choose from; use the helper when you already have one.
+- ``IdentityResolver``         — canonical class-based orchestrator. Owns
+  thresholds and an optional decision-log callback for observability.
+  Prefer this in new code; supports test injection via
+  ``set_default_resolver`` / ``using_resolver``.
+- ``is_acceptable_candidate``  — module-level shim that delegates to the
+  default ``IdentityResolver`` instance. Kept for backward compatibility
+  so existing imports keep working without touching every callsite. Any
+  observability hook installed on the default resolver fires here too.
+- ``get_default_resolver`` / ``set_default_resolver`` / ``using_resolver``
+                               — test/observability seams. Default usage
+  never needs them.
 """
 
+from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple, Union
 
 
 @dataclass(frozen=True)
@@ -295,23 +302,17 @@ def is_acceptable_candidate(
                 one supporting signal: first-author match, year-within-1,
                 or venue overlap → reject otherwise.
 
-    This is the stable, backward-compatible entry point. Existing callers
-    that already have a single candidate should keep using it. New callers
-    that need to pick among several candidates should prefer the
-    ``IdentityResolver`` class instead.
+    This is the backward-compatible shim. Internally it delegates to the
+    module-level default ``IdentityResolver`` instance, so any observability
+    hook installed via ``set_default_resolver`` fires for both code paths.
+    New code that needs to pick among several candidates should call
+    ``IdentityResolver.resolve`` directly.
 
     Returns:
         Decision(accepted, score, reasons). ``reasons`` always contains
         at least one entry explaining the verdict.
     """
-    return _evaluate_candidate(
-        cited_ref,
-        candidate,
-        base_score=base_score,
-        title_hard_floor=_TITLE_HARD_FLOOR,
-        short_title_words=_SHORT_TITLE_WORDS,
-        containment_length_ratio=_CONTAINMENT_LENGTH_RATIO,
-    )
+    return _default_resolver.evaluate(cited_ref, candidate, base_score=base_score)
 
 
 # ─────────────── Class-based orchestrator ───────────────
@@ -343,6 +344,13 @@ class IdentityResolver:
         title_hard_floor:        Override for ``_TITLE_HARD_FLOOR``.
         short_title_words:       Override for ``_SHORT_TITLE_WORDS``.
         containment_length_ratio: Override for ``_CONTAINMENT_LENGTH_RATIO``.
+        decision_log:            Optional callback fired after every
+                                 ``evaluate`` call with
+                                 ``(cited_ref, candidate, decision)``.
+                                 Exceptions inside the callback are
+                                 swallowed so observability can never
+                                 crash verification. Use for metrics /
+                                 debug logging / test spies.
 
     All defaults match the module-level constants so the class behaves
     identically to ``is_acceptable_candidate`` when no overrides are
@@ -354,10 +362,14 @@ class IdentityResolver:
         title_hard_floor: float = _TITLE_HARD_FLOOR,
         short_title_words: int = _SHORT_TITLE_WORDS,
         containment_length_ratio: float = _CONTAINMENT_LENGTH_RATIO,
+        decision_log: Optional[
+            Callable[[Dict[str, Any], Dict[str, Any], Decision], None]
+        ] = None,
     ) -> None:
         self.title_hard_floor = title_hard_floor
         self.short_title_words = short_title_words
         self.containment_length_ratio = containment_length_ratio
+        self._decision_log = decision_log
 
     def evaluate(
         self,
@@ -371,7 +383,7 @@ class IdentityResolver:
         thresholds applied. Useful when a caller already picked the
         candidate and only needs a yes/no decision.
         """
-        return _evaluate_candidate(
+        decision = _evaluate_candidate(
             cited_ref,
             candidate,
             base_score=base_score,
@@ -379,6 +391,13 @@ class IdentityResolver:
             short_title_words=self.short_title_words,
             containment_length_ratio=self.containment_length_ratio,
         )
+        if self._decision_log is not None:
+            try:
+                self._decision_log(cited_ref, candidate, decision)
+            except Exception:
+                # Observability must never crash the verification path.
+                pass
+        return decision
 
     def resolve(
         self,
@@ -441,3 +460,52 @@ class IdentityResolver:
                 return candidate, decision
 
         return None
+
+
+# ─────────────── Default-resolver injection seam ───────────────
+
+
+# Module-level default instance shared by the ``is_acceptable_candidate``
+# shim and any caller that explicitly opts in via ``get_default_resolver``.
+# Mutated via ``set_default_resolver`` / ``using_resolver`` so test code
+# can install spies/mocks for both entry points in one place.
+_default_resolver: "IdentityResolver" = IdentityResolver()
+
+
+def get_default_resolver() -> "IdentityResolver":
+    """Return the current module-default ``IdentityResolver`` instance.
+
+    Production code typically does not need to call this — the shim
+    ``is_acceptable_candidate`` and the class ``IdentityResolver()`` are
+    both fine. Use this when you want to install an observability hook
+    once and have both entry points pick it up.
+    """
+    return _default_resolver
+
+
+def set_default_resolver(resolver: "IdentityResolver") -> "IdentityResolver":
+    """Replace the module default with ``resolver`` and return the previous one.
+
+    The return value lets tests save/restore the previous default
+    explicitly. For block-scoped temporary replacement prefer
+    ``using_resolver`` instead — it can't leak on assertion failures.
+    """
+    global _default_resolver
+    previous = _default_resolver
+    _default_resolver = resolver
+    return previous
+
+
+@contextmanager
+def using_resolver(resolver: "IdentityResolver") -> Iterator["IdentityResolver"]:
+    """Context manager that temporarily installs ``resolver`` as the default.
+
+    On exit (including via exception) the previous default is restored.
+    Intended for tests that want both ``is_acceptable_candidate`` and
+    direct ``IdentityResolver()`` usage to see a configured spy.
+    """
+    previous = set_default_resolver(resolver)
+    try:
+        yield resolver
+    finally:
+        set_default_resolver(previous)
