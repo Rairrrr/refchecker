@@ -83,7 +83,16 @@ for path in (str(REPO_ROOT), str(SRC_DIR)):
 # was wrong. The correct sha was recomputed from the committed bytes:
 #     python -c "import hashlib; print(hashlib.sha256(open('tests/data/benchmark_refs.bib','rb').read()).hexdigest())"
 EXPECTED_FIXTURE_SHA256 = (
-    "b7bfee55841432183c582b6f94d81482ce058abf9f51c0994ee787a803921119"
+    # Bumped 2026-05-27: restored the four ``10.0000/...`` invalid-prefix
+    # DOIs on the fabricated-reference entries. They had been silently
+    # dropped during a prior bench fixture edit, which left
+    # tests/integration/test_benchmark_fixture_immutability.py::
+    # test_invalid_prefix_dois_are_preserved_in_parsed_output failing
+    # on HEAD. Restoring them preserves the fabricated-ref test signal:
+    # those DOIs are syntactically valid but reserved, so they must
+    # round-trip through the parser unchanged and only get rejected at
+    # lookup time by ``is_valid_doi_format`` / SS API 404.
+    "0f8c45a4c8d902dd6e5bfbd7e9e0fee4c1c9175bd48a4df030ffcc4796cfdf8b"
 )
 
 
