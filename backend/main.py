@@ -556,51 +556,12 @@ def _is_invalid_model_error(error: Exception) -> bool:
     )
 
 
-async def _validate_llm_connection_or_raise(
-    *,
-    provider: str,
-    model: Optional[str],
-    api_key: Optional[str],
-    endpoint: Optional[str] = None,
-) -> None:
-    """Validate an LLM provider/model/key combination before persisting it."""
-    _ensure_allowed_web_llm_provider(provider)
-
-    try:
-        from refchecker.llm.base import create_llm_provider
-
-        llm_config = {}
-        if model:
-            llm_config['model'] = model
-        if api_key:
-            llm_config['api_key'] = api_key
-        if endpoint:
-            llm_config['endpoint'] = endpoint
-
-        llm_provider = create_llm_provider(provider, llm_config)
-        if not llm_provider:
-            raise HTTPException(status_code=400, detail=f"Failed to create {provider} provider")
-        if hasattr(llm_provider, 'is_available') and not llm_provider.is_available():
-            raise HTTPException(status_code=400, detail=f"Provider '{provider}' is not available")
-
-        llm_provider._call_llm("Respond with only the word 'ok'.")
-    except HTTPException:
-        raise
-    except Exception as exc:
-        error_msg = str(exc)
-        error_lower = error_msg.lower()
-        logger.error("LLM validation failed: %s", error_msg)
-
-        if _is_invalid_model_error(exc):
-            raise HTTPException(
-                status_code=400,
-                detail=f"Invalid model name. The model '{model}' was not found for provider '{provider}'.",
-            )
-        if "401" in error_msg or "unauthorized" in error_lower or ("invalid" in error_lower and "api" in error_lower and "key" in error_lower):
-            raise HTTPException(status_code=400, detail="Invalid API key")
-        if "429" in error_msg or "quota" in error_lower or "rate limit" in error_lower or "rate-limit" in error_lower or "rate_limit" in error_lower or "billing" in error_lower:
-            return
-        raise HTTPException(status_code=400, detail=f"Validation failed: {error_msg}")
+# `_validate_llm_connection_or_raise` was a fork-introduced helper that
+# performed a live test call against an LLM provider before persisting its
+# credentials. It became orphaned when `/api/llm-configs/validate` was
+# converted to return HTTP 410 (see lines 3199-3212). The original body is
+# preserved in that endpoint's dead-code section for upstream merge
+# compatibility — there is no need to keep a separate helper.
 
 
 def _require_admin(current_user: UserInfo) -> None:

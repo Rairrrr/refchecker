@@ -297,12 +297,23 @@ class ArxivReferenceChecker:
         self.report_format = report_format
         self.last_bibliography_extraction_method = None
 
-        # Initialize optional LLM hallucination verifier
-        # If a separate hallucination provider is specified, use it; otherwise
-        # fall back to the main LLM provider (if it supports hallucination).
+        # Initialize optional LLM hallucination verifier.
+        #
+        # No-LLM fork hard gate: the original `if not llm_disabled:` was a
+        # *soft* gate — callers that forgot to pass ``llm_config={'disabled':
+        # True}`` (the entire web-verify path, CLI invocations without an
+        # explicit flag, third-party importers) would silently construct an
+        # ``LLMHallucinationVerifier``. That contradicts this fork's
+        # no-LLM stance, which depends on the verifier being unreachable
+        # regardless of caller cooperation.
+        #
+        # The block below is kept verbatim under ``if False:`` so the
+        # upstream merge surface stays small. If you delete this comment
+        # without also tightening the gate, the contract test
+        # ``test_refchecker_core_llm_construction_is_hard_gated`` will
+        # fail in CI.
         llm_verifier = None
-        llm_disabled = (llm_config or {}).get('disabled', False)
-        if not llm_disabled:
+        if False:  # pragma: no cover — intentionally dead code (no-LLM fork)
             from refchecker.config.settings import HALLUCINATION_CAPABLE_PROVIDERS
             try:
                 from refchecker.llm.hallucination_verifier import LLMHallucinationVerifier
@@ -621,63 +632,81 @@ class ArxivReferenceChecker:
                 print(f"      {guidance}")
     
     def _initialize_llm_extractor(self):
-        """Initialize LLM-based reference extraction if enabled"""
-        self.llm_enabled = False
+        """Initialize LLM-based reference extraction if enabled.
 
-        # Check if LLM is explicitly disabled
-        if self.llm_config_override and self.llm_config_override.get('disabled'):
+        No-LLM fork hard gate: extraction LLMs are never constructed in this
+        fork regardless of CLI flag, config file, or programmatic override.
+        The original soft gates (``if not self.llm_enabled: return None`` and
+        ``if self.llm_config_override.get('disabled'): return None``) depended
+        on caller cooperation — anyone passing ``llm_config_override=
+        {'provider': 'openai', 'api_key': ...}`` could still cause the
+        extractor to spin up. That contradicts the fork stance.
+
+        The block below is kept verbatim under ``if False:`` so the upstream
+        merge surface stays small. The contract test
+        ``test_refchecker_core_llm_construction_is_hard_gated`` enforces this
+        guard in CI; deleting it without updating the test will fail review.
+        """
+        self.llm_enabled = False
+        if True:  # pragma: no cover — no-LLM fork unconditional short-circuit
             logger.info("LLM-based reference extraction disabled via command line")
             return None
-            
-        # Check if LLM is enabled via command line override or config
-        self.llm_enabled = (self.llm_config_override is not None) or self.config.get("llm", {}).get("enabled", False)
-        
-        if not self.llm_enabled:
-            return None
-        
-        # Use command line overrides if provided, otherwise use config
-        if self.llm_config_override:
-            provider_name = self.llm_config_override['provider']
-            provider_config = self.config.get("llm", {}).get(provider_name, {}).copy()
-            
-            # Override with command line parameters
-            if self.llm_config_override.get('model'):
-                provider_config['model'] = self.llm_config_override['model']
-            if self.llm_config_override.get('api_key'):
-                provider_config['api_key'] = self.llm_config_override['api_key']
-            if self.llm_config_override.get('endpoint'):
-                provider_config['endpoint'] = self.llm_config_override['endpoint']
-                
-            # Update global LLM config with parallel processing overrides
-            if 'parallel_chunks' in self.llm_config_override:
-                self.config.setdefault("llm", {})['parallel_chunks'] = self.llm_config_override['parallel_chunks']
-            if 'max_chunk_workers' in self.llm_config_override:
-                self.config.setdefault("llm", {})['max_chunk_workers'] = self.llm_config_override['max_chunk_workers']
-        else:
-            llm_config = self.config.get("llm", {})
-            provider_name = llm_config.get("provider")
-            if not provider_name:
-                logger.error("No LLM provider specified in configuration")
+
+        if False:  # pragma: no cover — intentionally dead code (no-LLM fork)
+            # Check if LLM is explicitly disabled
+            if self.llm_config_override and self.llm_config_override.get('disabled'):
+                logger.info("LLM-based reference extraction disabled via command line")
                 return None
-            provider_config = llm_config.get(provider_name, {})
-        
-        # Create LLM provider
-        llm_provider = create_llm_provider(provider_name, provider_config)
-        if not llm_provider:
-            logger.warning(f"Failed to create LLM provider: {provider_name}")
-            return None
 
-        # Propagate cache directory to the provider for LLM response caching
-        llm_provider.cache_dir = self.cache_dir
+            # Check if LLM is enabled via command line override or config
+            self.llm_enabled = (self.llm_config_override is not None) or self.config.get("llm", {}).get("enabled", False)
 
-        # When LLM is explicitly requested, enable fallback so papers still
-        # get processed even if LLM extraction occasionally fails.
-        fallback_enabled = True
-        extractor = ReferenceExtractor(
-            llm_provider=llm_provider,
-            fallback_enabled=fallback_enabled
-        )
-        return extractor
+            if not self.llm_enabled:
+                return None
+
+            # Use command line overrides if provided, otherwise use config
+            if self.llm_config_override:
+                provider_name = self.llm_config_override['provider']
+                provider_config = self.config.get("llm", {}).get(provider_name, {}).copy()
+
+                # Override with command line parameters
+                if self.llm_config_override.get('model'):
+                    provider_config['model'] = self.llm_config_override['model']
+                if self.llm_config_override.get('api_key'):
+                    provider_config['api_key'] = self.llm_config_override['api_key']
+                if self.llm_config_override.get('endpoint'):
+                    provider_config['endpoint'] = self.llm_config_override['endpoint']
+
+                # Update global LLM config with parallel processing overrides
+                if 'parallel_chunks' in self.llm_config_override:
+                    self.config.setdefault("llm", {})['parallel_chunks'] = self.llm_config_override['parallel_chunks']
+                if 'max_chunk_workers' in self.llm_config_override:
+                    self.config.setdefault("llm", {})['max_chunk_workers'] = self.llm_config_override['max_chunk_workers']
+            else:
+                llm_config = self.config.get("llm", {})
+                provider_name = llm_config.get("provider")
+                if not provider_name:
+                    logger.error("No LLM provider specified in configuration")
+                    return None
+                provider_config = llm_config.get(provider_name, {})
+
+            # Create LLM provider
+            llm_provider = create_llm_provider(provider_name, provider_config)
+            if not llm_provider:
+                logger.warning(f"Failed to create LLM provider: {provider_name}")
+                return None
+
+            # Propagate cache directory to the provider for LLM response caching
+            llm_provider.cache_dir = self.cache_dir
+
+            # When LLM is explicitly requested, enable fallback so papers still
+            # get processed even if LLM extraction occasionally fails.
+            fallback_enabled = True
+            extractor = ReferenceExtractor(
+                llm_provider=llm_provider,
+                fallback_enabled=fallback_enabled
+            )
+            return extractor
     
     def _dict_to_mock_paper(self, paper_data, arxiv_id):
         """Convert a dict (from local DB) into a mock paper object with .title etc."""

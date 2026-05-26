@@ -198,6 +198,106 @@ def test_api_check_ignores_deprecated_llm_fields(monkeypatch, api_module):
     }
 
 
+def _calls_under_if_false_ancestor(source_path: Path, target_names: set[str]) -> list[ast.Call]:
+    """Return the AST Call nodes whose function name is in ``target_names``
+    AND that are NOT enclosed by an ``if False:`` ancestor.
+
+    Used to enforce that LLM-constructing call sites in the no-LLM fork are
+    *hard*-gated by ``if False:`` blocks, not soft-gated by runtime-dependent
+    booleans like ``if not llm_disabled:``.
+
+    A returned non-empty list is a violation.
+    """
+    tree = ast.parse(source_path.read_text(encoding="utf-8"))
+
+    for parent in ast.walk(tree):
+        for child in ast.iter_child_nodes(parent):
+            child.parent = parent
+
+    def call_name(func: ast.AST) -> str | None:
+        if isinstance(func, ast.Name):
+            return func.id
+        if isinstance(func, ast.Attribute):
+            return func.attr
+        return None
+
+    violations: list[ast.Call] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        if call_name(node.func) not in target_names:
+            continue
+
+        ancestor = getattr(node, "parent", None)
+        guarded = False
+        while ancestor is not None:
+            if (
+                isinstance(ancestor, ast.If)
+                and isinstance(ancestor.test, ast.Constant)
+                and ancestor.test.value is False
+            ):
+                guarded = True
+                break
+            ancestor = getattr(ancestor, "parent", None)
+        if not guarded:
+            violations.append(node)
+    return violations
+
+
+def test_refchecker_core_llm_construction_is_hard_gated():
+    """``core/refchecker.py`` must not soft-gate its LLM construction sites.
+
+    The two historical sites are:
+      * ``LLMHallucinationVerifier(...)`` in ``ArxivReferenceChecker.__init__``
+      * ``create_llm_provider(...)`` + ``ReferenceExtractor(...)`` inside
+        ``_initialize_llm_extractor``
+
+    Both must sit inside ``if False:`` blocks so the no-LLM contract is
+    enforced at code-shape level — no runtime config can re-enable them
+    without a literal source edit.
+    """
+    source_path = (
+        Path(__file__).parents[2]
+        / "src"
+        / "refchecker"
+        / "core"
+        / "refchecker.py"
+    )
+
+    violations = _calls_under_if_false_ancestor(
+        source_path,
+        target_names={
+            "LLMHallucinationVerifier",
+            "create_llm_provider",
+            "ReferenceExtractor",
+        },
+    )
+
+    assert not violations, (
+        "core/refchecker.py has LLM-constructing call sites that are NOT "
+        f"under ``if False:`` blocks (lines: "
+        f"{[v.lineno for v in violations]}). The no-LLM fork relies on a "
+        "static/structural guard; soft gates like ``if not llm_disabled:`` "
+        "are insufficient because they trust caller cooperation."
+    )
+
+
+def test_validate_llm_connection_helper_is_removed():
+    """``_validate_llm_connection_or_raise`` was an orphaned fork-introduced
+    helper that made live test calls against LLM providers before persisting
+    credentials. It must stay deleted now that ``/api/llm-configs/validate``
+    returns 410 — keeping the helper around invites future callers to
+    reintroduce a server-side LLM proxy path.
+    """
+    source_path = Path(__file__).parents[2] / "backend" / "main.py"
+    source = source_path.read_text(encoding="utf-8")
+    assert "def _validate_llm_connection_or_raise" not in source, (
+        "_validate_llm_connection_or_raise should be deleted; its only "
+        "caller (/api/llm-configs/validate) is now a 410 stub. If you have "
+        "a legitimate reason to bring it back, also update this test."
+    )
+
+
 def test_run_hallucination_check_overrides_llm_clients():
     from refchecker.core import hallucination_policy
 
