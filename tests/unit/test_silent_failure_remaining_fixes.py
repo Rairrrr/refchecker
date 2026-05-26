@@ -388,6 +388,17 @@ def test_i9_arxiv_parallel_fast_returns_safe_semantic_scholar_match():
 
     assert result[0]['title'] == 'Fast Semantic Scholar Result'
     assert elapsed < 0.5
+    # Counter semantics regression guard (cb20e72): the I9 fast-path must
+    # bump ``_fanout_cancelled_count`` even though the ArXiv future was
+    # already running when ``cancel()`` was called. The previous logic
+    # counted only cancel-successes and stayed stuck at 0; this assert
+    # forces the early-exit-event accounting to keep working.
+    assert checker._fanout_cancelled_count == 1, (
+        "I9 fast-path fired (result came from SS, elapsed < 0.5 s) but "
+        "_fanout_cancelled_count did not increment by exactly 1; the "
+        "counter semantics may have regressed back to cancel-success "
+        "counting"
+    )
 
 
 def test_i9_arxiv_parallel_waits_when_semantic_scholar_has_title_error():
@@ -438,6 +449,14 @@ def test_i9_arxiv_parallel_waits_when_semantic_scholar_has_title_error():
     result = checker._verify_arxiv_parallel(reference, [], [])
 
     assert result[0]['title'] == 'Authoritative ArXiv Result'
+    # Counter semantics regression guard: the I9 fast-path was refused
+    # (SS returned a title error), so we must NOT have bumped the
+    # counter. The merge path eventually returned arxiv_result; that's
+    # not an "early-exit event".
+    assert checker._fanout_cancelled_count == 0, (
+        "SS returned a title-error blocking the I9 fast-path; "
+        "_fanout_cancelled_count must stay at 0 in this branch"
+    )
 
 
 # ═════════════════════════════════════════════════════════════════════

@@ -188,5 +188,18 @@ def test_fallback_cancels_pending_futures_on_first_acceptable(hybrid_checker):
         assert elapsed < 0.5
         assert cancel_calls
         assert completed_slow_sources == []
+        # Counter semantics regression guard (cb20e72): the fan-out
+        # winner triggered an early-exit before the slow checkers could
+        # complete. The previous "count cancel-success" semantics would
+        # leave this at 0 (the slow futures were already running so
+        # Future.cancel() returned False); the new "count early-exit
+        # events" semantics increments by 1 per orchestration call that
+        # short-circuited. Anchor that here.
+        assert hybrid_checker._fanout_cancelled_count == 1, (
+            "Fan-out winner short-circuit fired (the fast checker won, "
+            "slow ones never completed) but _fanout_cancelled_count "
+            "did not increment by exactly 1; counter semantics may "
+            "have regressed back to cancel-success counting"
+        )
     finally:
         release_slow_sources.set()
