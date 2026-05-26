@@ -87,16 +87,25 @@ fabricated/missing references plus one explicit invalid ArXiv ID.
 | 1 | Phase 2 SS retry budget (1 + 3 retries × exp backoff) | **Cap to 1** — saves wall-clock and p50, but not p95 | Pre: wall=687 s, p50=5.4 s. Post: wall=194 s (-72%), p50=2.6 s (-52%). p95 unchanged at 34-43 s — confirms retries were not the p95 driver. | **Landed `c2cacad`** |
 | 7 | `_check_arxiv_version_update` sequential historical-version walk | **Gate on title errors only** — p95 mostly fixed | Post-I8 health p95 is 9.41 s and diagnostic p95 is 10.61 s. Field-only author/year/venue differences no longer spend network time on historical-version checks. | **Landed `6f26fb0` + current I8 patch** |
 | 2 | IdentityResolver gate placement | **Tighten on SS-first happy path** | Original 39-ref baseline showed wrong-paper risk on the SS-first fast path bypassing the gate that fan-out applies. | **Landed `1df5501`** |
-| 3 | `_verify_arxiv_parallel` (2-way) | **Rename + remove dead F-08 guard** | Only 2 refs were classified as arxiv-path in the original 39-ref run; sample too small to redesign. | Deferred — non-blocking |
+| 3 | `_verify_arxiv_parallel` (2-way) | **Recast as `as_completed` early-exit** — the original "rename + remove dead F-08 guard" verdict is now obsolete. I9 turned the F-08 guard from structurally unreachable to genuinely fireable. | The original 2-way submit-then-blocking-wait pattern always paid `max(arxiv, ss)`. Post-I9 it pays `min(arxiv, ss)` when SS confirms the cited arXiv ID with no title/arxiv_id/unverified errors. | **Landed `31f1b45` (I9)** |
 | 4 | `_verify_non_arxiv_parallel` 5-way fan-out | **Keep** | Genuine `as_completed + cancel + shutdown(wait=False)`. Fires for the 15% miss path. `fanout_cancelled_count=0` on the post-I3 rerun means the race always finishes after every future has already started — but that's a workload characteristic, not a design defect. | Keep |
 | 5 | Dead code: `HybridReferenceChecker` alias, `_should_try_doi_apis_first`, `compare_authors` | **Delete** | Confirmed 0 callers by grep. | **Landed `c2cacad`** |
 | 6 | Per-API semaphores | **Keep** | Necessary for bulk mode; bench irrelevant. | Keep |
+| 8 | LLM construction sites in `core/refchecker.py` | **Hard-gate with `if False:`** | Original `if not llm_disabled:` was a soft gate; the no-LLM fork stance depends on these being unreachable regardless of caller cooperation. Contract test in `tests/contract/test_no_llm_contract.py` enforces the AST shape. | **Landed `25d4411`** |
+| 9 | Single-ref timeouts (network noise on benchmark) | **Add per-ref harness timeout** | 2026-05-26 rerun had `lecun2015deep` take 107 s under network noise, dragging p95 from 15.6 s to 88.4 s. The harness now wraps each ref in `ThreadPoolExecutor.submit() + future.result(timeout=...)`; outliers get `status=harness_timeout` and are excluded from p50/p95/p99. Default 60 s budget. | **Landed `17a9e05`** |
 
 The empirical p95 driver turned out to be I7 (arxiv version walk), not I3
 (SS retries) — I3 still earned its commit by reclaiming 70% of total
 wall-clock and halving p50, but it was the wrong attribution for the long
 tail. The lesson: read code BEFORE writing prediction prose, especially
 when timing data shows refs hitting only a single API.
+
+I9 (`31f1b45`) and Codex's `4085939` (8 s arXiv timeout + I7 tightened to
+title-only) attack the same tail from two directions: short-circuit the
+ArXiv enrichment when it isn't useful (I9), and shrink its cost when it
+IS useful (4085939). Together with the harness timeout (`17a9e05`) the
+next clean bench rerun should land a believable p95 number, no longer
+hostage to single-ref network noise.
 
 ## 0. Empirical baseline (39-ref fixture, 2026-05-26 10:52 UTC)
 
@@ -551,7 +560,10 @@ is what actually happened.
 | `d64f4ee` | Observability counters + bench profile mode | `fanout_cancelled_count` / `identity_rejected_count` exposed via `get_orchestrator_stats()`; bench surfaces them in the markdown report and JSON sidecar. |
 | `1df5501` | I2 (IdentityResolver gate on SS-first happy path) | Correctness only — fixture shows `identity_rejected_count = 0` so no observable latency change. The gate is still the right defense. |
 | `6f26fb0` | **I7 (real but partial p95 driver)** — gate `_check_arxiv_version_update` on real `error_type` entries | Diagnostic p50 improved 2.62 s → 0.92 s and p95 improved 34.00 s → 22.20 s. Health p50 improved 1.38 s → 0.89 s and p95 improved 40.83 s → 23.38 s. |
-| current I8 patch | ArXiv enrichment fast-fail + field-only version lookup skip | Health p95 improved 23.38 s → 9.41 s and wall-clock 163.97 s → 62.73 s. Diagnostic p95 improved 22.20 s → 10.61 s. |
+| `4085939` | I8: ArXiv fetch timeouts 30 s → 8 s + restrict version walks to title errors | Health p95 23.38 s → 9.41 s, wall-clock 163.97 s → 62.73 s. Diagnostic p95 22.20 s → 10.61 s, p99 27.80 s → 20.60 s. |
+| `25d4411` | No-LLM contract: hard-gate the two soft `if not llm_disabled:` blocks in `core/refchecker.py` + delete dead `_validate_llm_connection_or_raise`. Adds 2 contract tests pinning the AST shape. | Correctness; no perf signal. |
+| `31f1b45` | **I9 (final tail compression)** — `_verify_arxiv_parallel` recast as `as_completed` early-exit. SS-confirmed arXiv ID with no blocking errors returns before the slow ArXiv BibTeX enrichment finishes. | Pending clean rerun; predicted to drive `fanout_cancelled_count` > 0 and tighten p95 further. |
+| `17a9e05` | Per-ref harness timeout (default 60 s) excludes single-ref network outliers from p50/p95/p99. New `harness_timeout` status. | Tooling: makes future bench reruns reliable under noisy networks. Solves the 2026-05-26 `lecun2015deep` 107 s outlier problem. |
 
 ### Calibrating the original prediction
 
@@ -620,11 +632,68 @@ walks to title errors:
    futures before reading either result, so it still cannot early-exit when SS
    has already verified the explicit ArXiv ID.
 
+### What I9 (`31f1b45`) did to address bullet (4) above
+
+I9 turned `_verify_arxiv_parallel` from a "submit both, wait for both, merge"
+shape into a "submit both, `as_completed`, return on first safe SS confirmation"
+shape:
+
+- New helper `_semantic_scholar_arxiv_fast_path_ok(reference, verified_data, errors)`
+  returns True only when the cited reference has an extractable arXiv ID,
+  SS's `externalIds.ArXiv` (normalized to strip `vN` suffixes) matches it
+  exactly, and the SS errors list has no `title` / `arxiv_id` / `unverified`
+  blocking entries.
+- When SS comes back first and the fast-path check passes, the still-running
+  ArXiv future is cancelled, `_fanout_cancelled_count` is bumped via the
+  existing lock, and the SS payload is returned immediately.
+- When SS comes back first with any blocking error, or with a different
+  arXiv ID, the loop falls through to wait for the ArXiv result and the
+  existing merge logic runs unchanged. Same defence for ambiguous identity
+  cases as before.
+- F-08's `(Exception, CancelledError)` guard is no longer structurally
+  dead code — I9 actually exercises future cancellation now, so the guard
+  has a real reason to exist.
+
+The new tests in `tests/unit/test_silent_failure_remaining_fixes.py`
+(`test_i9_arxiv_parallel_fast_returns_safe_semantic_scholar_match` and
+`test_i9_arxiv_parallel_waits_when_semantic_scholar_has_title_error`)
+pin both the fast-path and the fall-through-to-merge branches.
+
+### What `17a9e05` did to address bench noise
+
+The 2026-05-26 rerun saw `lecun2015deep` take 107 s on its own under
+transient network noise, dragging diagnostic p95 from a representative
+15.6 s up to 88.4 s. Each ref is now wrapped in a one-shot
+`ThreadPoolExecutor.submit() + future.result(timeout=...)` so a single
+network outlier no longer corrupts the p95 measurement. The configurable
+budget is `--per-ref-timeout SECONDS` with a default of 60 s — generous
+enough to NOT truncate the legitimately slow refs (multi-version arXiv
+walks, throttled fan-outs) but tight enough to classify a 107 s outlier
+as `harness_timeout` and exclude it from p50/p95/p99.
+
+### Open questions for the next rerun
+
+When a clean-network bench window opens:
+
+1. Does I9 actually fire on a representative workload? `fanout_cancelled_count`
+   should now be > 0 for every ref where SS confirms the cited arXiv ID
+   ahead of the ArXiv enrichment.
+2. Combined with Codex's `4085939` (8 s arXiv timeout + I7 tightened to
+   title-only), where does the new p95 land? My back-of-envelope is "well
+   under 10 s on health, well under 15 s on diagnostic", but that's a
+   prediction not a measurement.
+3. Does the harness timeout activate on any ref at default 60 s? If yes,
+   investigate that ref's underlying slowness as a separate concern; if
+   no, the bench is now a reliable regression point.
+
 —
 
-Generated: 2026-05-26. Reviewer: Claude (Sonnet, with PROJECTS.md context).
-Source files reviewed: `enhanced_hybrid_checker.py` (1879 LOC),
-`identity_resolver.py` (522 LOC), `semantic_scholar.py` (focused on
-`_check_arxiv_version_update`, lines 557-711).
+Generated: 2026-05-26 (initial), 2026-05-27 (post-I9 + harness timeout
+update). Reviewer: Claude (Sonnet, with PROJECTS.md context).
+Source files reviewed: `enhanced_hybrid_checker.py` (now ~1900 LOC after
+I9), `identity_resolver.py` (522 LOC), `semantic_scholar.py` (focused on
+`_check_arxiv_version_update`, lines 557-711), `benchmarks/verify_reference_baseline.py`
+(per-ref timeout harness).
 Empirical baselines: `docs/perf-baseline.md` (health profile), `docs/perf-diagnostic.md`
-(full 39-ref slow-tail), both post-I3 + I5.
+(full 39-ref slow-tail), both post-I3 + I5 + I7. Next clean bench will
+also cover I9 + `4085939` + `17a9e05`.
