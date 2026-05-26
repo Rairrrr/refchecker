@@ -16,27 +16,46 @@
   /* ── Ink (warm near-black) ── */
   --color-ink:           #26251e;  /* display + body emphasis */
   --color-body:          #5a5852;  /* running text */
-  --color-muted:         #807d72;  /* sub-titles, meta */
+  --color-muted:         #737167;  /* sub-titles, meta — WCAG-tuned for 4.5:1 on cream */
   --color-muted-soft:    #a09c92;  /* disabled, hints */
 
-  /* ── Hairlines ── */
+  /* ── Hairlines ──
+     Intentionally low-contrast — used for decorative dividers and card
+     edges. Anything that CARRIES MEANING (focus ring, error border,
+     selected state) must use --color-focus-ring instead. */
   --color-hairline:        #e6e5e0;
   --color-hairline-soft:   #efeee8;
   --color-hairline-strong: #cfcdc4;
 
-  /* ── Brand voltage (single CTA color, scarce) ── */
+  /* WCAG-conformant non-text UI token (≥ 3:1 on cream/surface).
+     Use this for: focus outlines, error block borders, selected-state
+     borders, and any other border that the user must perceive to use
+     the interface. Keep --color-hairline for purely decorative lines. */
+  --color-focus-ring:      #8f8e8b;
+
+  /* ── Brand voltage (single CTA color, scarce) ──
+     The Cursor orange is the only voltage in the system; we deliberately
+     keep it saturated for brand identity even though that means:
+       - white text on it (3.52:1) misses the 4.5:1 body-text threshold
+       - using it AS link text (3.28:1) misses the same threshold
+     Both are accepted design trade-offs (cf. Cursor / Vercel / Stripe
+     brand systems). Mitigations: button labels are short; links carry
+     a visible underline so the affordance does not rely on hue alone. */
   --color-primary:        #f54e00;  /* Cursor Orange */
   --color-primary-active: #d04200;
   --color-on-primary:     #ffffff;
 
   /* ── Refchecker status palette (warm + scoped) ── */
-  --color-status-verified:    #1f8a65;  /* ✅ verified — semantic success */
+  /* Status palette — WCAG-tuned: each fg now clears 4.5:1 against its bg
+     (per scripts/check_contrast.py). Hue preserved; saturation/lightness
+     tightened so the editorial restraint and semantic meaning carry. */
+  --color-status-verified:    #1c7c5b;  /* ✅ verified — semantic success */
   --color-status-verified-bg: #e8f3ee;
-  --color-status-warning:     #c08532;  /* ⚠️ field diff — timeline gold */
+  --color-status-warning:     #926526;  /* ⚠️ field diff — timeline gold */
   --color-status-warning-bg:  #faf2e3;
-  --color-status-error:       #cf2d56;  /* ❌ / 🚩 hallucinated — semantic error */
+  --color-status-error:       #c72b53;  /* ❌ / 🚩 hallucinated — semantic error */
   --color-status-error-bg:    #fbe7ec;
-  --color-status-unknown:     #5e69d1;  /* ❓ couldn't verify — timeline lavender */
+  --color-status-unknown:     #5863c4;  /* ❓ couldn't verify — timeline lavender */
   --color-status-unknown-bg:  #ecedf8;
 
   /* Legacy compatibility — map old tokens to new ones so untouched
@@ -48,11 +67,13 @@
   --color-text-primary:  var(--color-ink);
   --color-text-secondary:var(--color-body);
   --color-text-muted:    var(--color-muted);
+  --color-text-tertiary: var(--color-muted);            /* alias used by hint/auxiliary text */
   --color-border:        var(--color-hairline);
   --color-accent:        var(--color-primary);
   --color-accent-hover:  var(--color-primary-active);
   --color-error:         var(--color-status-error);
   --color-error-bg:      var(--color-status-error-bg);
+  --color-error-border:  var(--color-status-error);     /* alias used by error display borders */
   --color-warning:       var(--color-status-warning);
   --color-warning-bg:    var(--color-status-warning-bg);
   --color-success:       var(--color-status-verified);
@@ -82,9 +103,13 @@
   --type-caption:       13px;
   --type-caption-upper: 11px;
 
-  --tracking-display-lg:    -0.72px;
-  --tracking-display-md:    -0.325px;
-  --tracking-display-sm:    -0.11px;
+  /* Display tracking is 0 for the CJK-first UI. Negative tracking is
+     a Latin typography convention that crunches Chinese characters
+     because CJK glyphs already render with optical tightness built in.
+     Latin headlines lose negligible visual density. */
+  --tracking-display-lg:    0;
+  --tracking-display-md:    0;
+  --tracking-display-sm:    0;
   --tracking-caption-upper: 0.88px;
 
   /* ── Spacing (4px base) ── */
@@ -122,12 +147,13 @@
 
   --color-ink:           #f5f3ee;
   --color-body:          #c5c1b6;
-  --color-muted:         #908a7d;
+  --color-muted:         #918b7e;  /* nudged 1 step up for surface contrast */
   --color-muted-soft:    #6f6a5f;
 
   --color-hairline:        #34322a;
   --color-hairline-soft:   #2a2823;
   --color-hairline-strong: #45433a;
+  --color-focus-ring:      #67655f;  /* WCAG-conformant for non-text UI */
 
   /* Brand orange unchanged — its job is to be the single voltage */
   --color-primary:        #f54e00;

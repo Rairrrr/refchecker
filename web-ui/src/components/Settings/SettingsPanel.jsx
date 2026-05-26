@@ -396,7 +396,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                 disabled={updateChecking}
                 className="px-3 py-1.5 rounded-lg text-sm font-medium"
                 style={{
-                  backgroundColor: 'var(--color-accent, #3b82f6)',
+                  backgroundColor: 'var(--color-accent)',
                   color: 'white',
                   opacity: updateChecking ? 0.6 : 1,
                 }}
@@ -423,9 +423,9 @@ export default function SettingsPanel({ theme, onThemeChange }) {
               className="text-xs"
               style={{
                 color: updateStatus.kind === 'ok'
-                  ? 'var(--color-success, #22c55e)'
+                  ? 'var(--color-success)'
                   : updateStatus.kind === 'error'
-                    ? 'var(--color-error, #ef4444)'
+                    ? 'var(--color-error)'
                     : 'var(--color-text-secondary)',
               }}
             >
@@ -517,7 +517,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
               className="flex-1 px-3 py-2 rounded-lg border text-sm"
               style={{
                 backgroundColor: 'var(--color-bg-primary)',
-                borderColor: dbPathError ? 'var(--color-error, #ef4444)' : 'var(--color-border)',
+                borderColor: dbPathError ? 'var(--color-error)' : 'var(--color-border)',
                 color: 'var(--color-text-primary)',
               }}
             />
@@ -526,7 +526,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
               disabled={dbPathSaving}
               className="px-4 py-2 rounded-lg text-sm font-medium"
               style={{
-                backgroundColor: 'var(--color-accent, #3b82f6)',
+                backgroundColor: 'var(--color-accent)',
                 color: 'white',
                 opacity: dbPathSaving ? 0.6 : 1,
               }}
@@ -549,10 +549,10 @@ export default function SettingsPanel({ theme, onThemeChange }) {
             </button>
           </div>
           {dbPathError && (
-            <div className="text-xs mt-1" style={{ color: 'var(--color-error, #ef4444)' }}>{dbPathError}</div>
+            <div className="text-xs mt-1" style={{ color: 'var(--color-error)' }}>{dbPathError}</div>
           )}
           {dbPathSuccess && (
-            <div className="text-xs mt-1" style={{ color: 'var(--color-success, #22c55e)' }}>{dbPathSuccess}</div>
+            <div className="text-xs mt-1" style={{ color: 'var(--color-success)' }}>{dbPathSuccess}</div>
           )}
           {settings.db_path?.value && settings.db_path?.current_snapshot && (
             <div className="text-xs mt-1" style={{ color: 'var(--color-text-secondary)' }}>
@@ -566,7 +566,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
             <button
               onClick={() => setDbBuildOpen((v) => !v)}
               className="text-xs underline"
-              style={{ color: 'var(--color-accent, #3b82f6)' }}
+              style={{ color: 'var(--color-accent)' }}
               type="button"
             >
               {dbBuildOpen ? '隐藏本地数据库构建器' : '构建本地数据库（Semantic Scholar、DBLP、OpenAlex）'}
@@ -607,10 +607,10 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                           className="text-xs px-2 py-0.5 rounded"
                           style={{
                             backgroundColor:
-                              state.status === 'success' ? 'var(--color-success, #22c55e)' :
-                              state.status === 'failed' ? 'var(--color-error, #ef4444)' :
-                              state.status === 'cancelled' ? 'var(--color-warning, #f59e0b)' :
-                              'var(--color-accent, #3b82f6)',
+                              state.status === 'success' ? 'var(--color-success)' :
+                              state.status === 'failed' ? 'var(--color-error)' :
+                              state.status === 'cancelled' ? 'var(--color-warning)' :
+                              'var(--color-accent)',
                             color: 'white',
                           }}
                         >
@@ -652,7 +652,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                   disabled={dbBuildStarting}
                   className="px-3 py-1.5 rounded-lg text-sm font-medium"
                   style={{
-                    backgroundColor: 'var(--color-accent, #3b82f6)',
+                    backgroundColor: 'var(--color-accent)',
                     color: 'white',
                     opacity: dbBuildStarting ? 0.6 : 1,
                   }}
@@ -671,7 +671,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
                           key={k}
                           onClick={() => handleDbBuildCancel(k)}
                           className="underline ml-1"
-                          style={{ color: 'var(--color-accent, #3b82f6)' }}
+                          style={{ color: 'var(--color-accent)' }}
                           type="button"
                         >
                           取消 {k}
@@ -682,7 +682,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
               </div>
 
               {dbBuildError && (
-                <div className="text-xs mt-2" style={{ color: 'var(--color-error, #ef4444)' }}>
+                <div className="text-xs mt-2" style={{ color: 'var(--color-error)' }}>
                   {dbBuildError}
                 </div>
               )}
@@ -737,7 +737,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
               className="flex-1 px-3 py-2 rounded-lg border text-sm"
               style={{
                 backgroundColor: 'var(--color-bg-primary)',
-                borderColor: cacheDirError ? 'var(--color-error, #ef4444)' : 'var(--color-border)',
+                borderColor: cacheDirError ? 'var(--color-error)' : 'var(--color-border)',
                 color: 'var(--color-text-primary)',
               }}
             />
@@ -746,7 +746,7 @@ export default function SettingsPanel({ theme, onThemeChange }) {
               disabled={cacheDirSaving}
               className="px-4 py-2 rounded-lg text-sm font-medium"
               style={{
-                backgroundColor: 'var(--color-accent, #3b82f6)',
+                backgroundColor: 'var(--color-accent)',
                 color: 'white',
                 opacity: cacheDirSaving ? 0.6 : 1,
               }}
@@ -769,10 +769,10 @@ export default function SettingsPanel({ theme, onThemeChange }) {
             </button>
           </div>
           {cacheDirError && (
-            <div className="text-xs mt-1" style={{ color: 'var(--color-error, #ef4444)' }}>{cacheDirError}</div>
+            <div className="text-xs mt-1" style={{ color: 'var(--color-error)' }}>{cacheDirError}</div>
           )}
           {cacheDirSuccess && (
-            <div className="text-xs mt-1" style={{ color: 'var(--color-success, #22c55e)' }}>{cacheDirSuccess}</div>
+            <div className="text-xs mt-1" style={{ color: 'var(--color-success)' }}>{cacheDirSuccess}</div>
           )}
         </div>
       )}
@@ -791,6 +791,10 @@ export default function SettingsPanel({ theme, onThemeChange }) {
           OpenReview、GitHub），无法判定时诚实显示「❓ 无法核实」，而不是让模型
           凭空给出 ✅/❌。理由：你会用这个工具，多半就是因为不信任给你这些引用的
           模型——再换一个模型来「验证」，等于循环论证。
+          <br /><br />
+          <span style={{ color: 'var(--color-text-muted)' }}>
+            中文论文实验性支持（基于 OpenAlex + CrossRef 中文过滤；未接入 CNKI / 万方 / 维普 / AMiner）。
+          </span>
         </div>
       </div>
 

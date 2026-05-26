@@ -47,8 +47,11 @@ export default function UserMenu() {
           />
         ) : (
           <div
-            className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold text-white"
-            style={{ backgroundColor: '#3b82f6' }}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold"
+            style={{
+              backgroundColor: 'var(--color-primary)',
+              color: 'var(--color-canvas)',
+            }}
           >
             {initials}
           </div>
@@ -87,7 +90,7 @@ export default function UserMenu() {
             )}
             <p
               className="text-xs mt-1 capitalize"
-              style={{ color: 'var(--color-text-tertiary, #9ca3af)' }}
+              style={{ color: 'var(--color-text-tertiary)' }}
             >
               通过 {user.provider} 登录
             </p>

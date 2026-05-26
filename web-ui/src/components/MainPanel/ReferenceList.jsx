@@ -146,29 +146,29 @@ export default function ReferenceList({ references, isLoading, isCheckComplete =
   }
 
   return (
-    <div 
-      className="rounded-lg border overflow-hidden relative"
-      style={{
-        backgroundColor: 'var(--color-bg-secondary)',
-        borderColor: 'var(--color-border)',
-      }}
-    >
-      <div 
-        className="px-4 py-3 border-b flex items-center justify-between relative"
-        style={{ borderColor: 'var(--color-border)', minHeight: '48px' }}
+    // Edge-to-edge list. Removing the outer rounded card avoids the
+    // nested "card-in-card" look since each ReferenceCard carries its
+    // own status block + hang margin. Header becomes a hairline rule.
+    <div className="relative">
+      <div
+        className="px-1 py-3 flex items-center justify-between relative"
+        style={{
+          borderBottom: '1px solid var(--color-hairline, var(--color-border))',
+          minHeight: '48px',
+        }}
       >
-        <h3 
+        <h3
           className="font-semibold"
           style={{ color: 'var(--color-text-primary)' }}
         >
           参考文献（共 {sortedReferences.length} 条）
         </h3>
         {statusFilter.length > 0 && (
-          <span 
-            className="absolute right-4 text-sm px-2 py-1 rounded"
-            style={{ 
+          <span
+            className="absolute right-1 text-sm px-2 py-1 rounded"
+            style={{
               backgroundColor: 'var(--color-bg-tertiary)',
-              color: 'var(--color-text-secondary)' 
+              color: 'var(--color-text-secondary)',
             }}
           >
             显示 {filteredReferences.length} 条（{statusFilter.join('、')}）
@@ -176,14 +176,14 @@ export default function ReferenceList({ references, isLoading, isCheckComplete =
         )}
       </div>
 
-      <div 
+      <div
         className="divide-y"
-        style={{ borderColor: 'var(--color-border)' }}
+        style={{ borderColor: 'var(--color-hairline-soft, var(--color-border))' }}
       >
         {filteredReferences.map((ref, displayIndex) => (
-            <ReferenceCard 
-              key={`ref-${ref.index ?? displayIndex}-${displayIndex}`} 
-              reference={ref} 
+            <ReferenceCard
+              key={`ref-${ref.index ?? displayIndex}-${displayIndex}`}
+              reference={ref}
               index={ref.index ?? displayIndex}
               displayIndex={displayIndex}
               totalRefs={sortedReferences.length}

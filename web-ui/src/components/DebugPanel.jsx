@@ -30,22 +30,27 @@ export default function DebugPanel() {
     return log.level.toLowerCase() === filter
   })
 
+  // Log severity colours route through design tokens so the debug
+  // panel adapts to light/dark mode and uses the same semantic palette
+  // as the rest of the UI (ERROR = red, WARN = amber, INFO = unknown
+  // lavender to match the ❓ status badge). Hard-coded blue/grey was
+  // an unstyled holdover from the original template.
   const getLevelColor = (level) => {
     switch (level) {
-      case 'ERROR': return '#ef4444'
-      case 'WARN': return '#f59e0b'
-      case 'INFO': return '#3b82f6'
-      case 'DEBUG': return '#6b7280'
-      default: return '#9ca3af'
+      case 'ERROR': return 'var(--color-status-error)'
+      case 'WARN':  return 'var(--color-status-warning)'
+      case 'INFO':  return 'var(--color-status-unknown)'
+      case 'DEBUG': return 'var(--color-muted)'
+      default:      return 'var(--color-text-muted)'
     }
   }
 
   const getLevelBg = (level) => {
     switch (level) {
-      case 'ERROR': return 'rgba(239, 68, 68, 0.1)'
-      case 'WARN': return 'rgba(245, 158, 11, 0.1)'
-      case 'INFO': return 'rgba(59, 130, 246, 0.1)'
-      default: return 'transparent'
+      case 'ERROR': return 'var(--color-status-error-bg)'
+      case 'WARN':  return 'var(--color-status-warning-bg)'
+      case 'INFO':  return 'var(--color-status-unknown-bg)'
+      default:      return 'transparent'
     }
   }
 
@@ -76,14 +81,19 @@ export default function DebugPanel() {
     }
   }
 
-  // Debug toggle button (always visible)
+  // Debug toggle button (always visible). Three-state visual:
+  //   enabled + visible → Cursor brand orange (active accent)
+  //   enabled + hidden  → warm ink (configured but tucked away)
+  //   disabled          → muted (off)
   const toggleButton = (
     <button
       onClick={toggleVisible}
       className="fixed bottom-4 right-4 z-50 p-2 rounded-full shadow-lg transition-all"
       style={{
-        backgroundColor: isEnabled ? (isVisible ? '#3b82f6' : '#1f2937') : '#374151',
-        color: isEnabled ? 'white' : '#9ca3af',
+        backgroundColor: isEnabled
+          ? (isVisible ? 'var(--color-primary)' : 'var(--color-ink)')
+          : 'var(--color-muted)',
+        color: isEnabled ? 'var(--color-canvas)' : 'var(--color-text-muted)',
       }}
       title={isVisible ? '隐藏调试面板' : '显示调试面板'}
     >

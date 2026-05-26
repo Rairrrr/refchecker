@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
+import { useEffect, useRef, useState, useCallback, useMemo, Suspense, lazy } from 'react'
 import InputSection from './InputSection'
 import StatusSection from './StatusSection'
 import StatsSection from './StatsSection'
 import ReferenceList from './ReferenceList'
-import CorrectionsView from './CorrectionsView'
 import OnboardingBanner from './OnboardingBanner'
+
+// CorrectionsView is only shown when the "更正" tab is active. Lazy
+// import keeps it out of the initial bundle (487 LOC + own deps). The
+// Suspense fallback below is a one-line caption so the user sees
+// something while the chunk loads on first tab switch.
+const CorrectionsView = lazy(() => import('./CorrectionsView'))
 import { useSettingsStore } from '../../stores/useSettingsStore'
 import { useCheckStore } from '../../stores/useCheckStore'
 import { useHistoryStore } from '../../stores/useHistoryStore'
@@ -273,8 +278,8 @@ export default function MainPanel() {
                     onClick={() => setResultsTab(key)}
                     className="px-3 py-1.5 text-sm font-medium transition-colors"
                     style={{
-                      color: active ? 'var(--color-accent, #3b82f6)' : 'var(--color-text-secondary)',
-                      borderBottom: active ? '2px solid var(--color-accent, #3b82f6)' : '2px solid transparent',
+                      color: active ? 'var(--color-accent)' : 'var(--color-text-secondary)',
+                      borderBottom: active ? '2px solid var(--color-accent)' : '2px solid transparent',
                       marginBottom: '-1px',
                     }}
                     type="button"
@@ -284,7 +289,7 @@ export default function MainPanel() {
                       className="ml-1.5 text-xs px-1.5 py-0.5 rounded-full"
                       style={{
                         backgroundColor: active ? 'var(--color-accent-muted, rgba(59,130,246,0.15))' : 'var(--color-bg-tertiary)',
-                        color: active ? 'var(--color-accent, #3b82f6)' : 'var(--color-text-secondary)',
+                        color: active ? 'var(--color-accent)' : 'var(--color-text-secondary)',
                       }}
                     >
                       {count}
@@ -300,11 +305,22 @@ export default function MainPanel() {
                 isCheckComplete={isComplete}
               />
             ) : (
-              <CorrectionsView
-                references={displayRefs}
-                isCheckComplete={isComplete}
-                paperSource={displayPaperSource}
-              />
+              <Suspense
+                fallback={
+                  <div
+                    className="text-sm py-8 text-center"
+                    style={{ color: 'var(--color-text-muted)' }}
+                  >
+                    正在加载更正视图…
+                  </div>
+                }
+              >
+                <CorrectionsView
+                  references={displayRefs}
+                  isCheckComplete={isComplete}
+                  paperSource={displayPaperSource}
+                />
+              </Suspense>
             )}
           </div>
         )}

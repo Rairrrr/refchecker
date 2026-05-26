@@ -43,13 +43,19 @@ export default function LoginPage() {
       >
         {/* Logo + title */}
         <div className="flex flex-col items-center gap-3">
-          <svg className="w-14 h-14" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-            <rect width="100" height="100" rx="15" fill="#3b82f6" />
-            <path d="M25 30h50M25 50h40M25 70h30" stroke="white" strokeWidth="8" strokeLinecap="round" />
-            <circle cx="75" cy="70" r="12" fill="#10b981" />
+          {/* RefChecker icon — Cursor palette, matches App.jsx header. */}
+          <svg
+            className="w-14 h-14"
+            viewBox="0 0 100 100"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+          >
+            <rect width="100" height="100" rx="18" style={{ fill: 'var(--color-ink)' }} />
+            <path d="M25 30h50M25 50h40M25 70h30" style={{ stroke: 'var(--color-canvas)' }} strokeWidth="8" strokeLinecap="round" fill="none" />
+            <circle cx="75" cy="70" r="12" style={{ fill: 'var(--color-primary)' }} />
             <path
               d="M70 70l4 4 8-8"
-              stroke="white"
+              style={{ stroke: 'var(--color-canvas)' }}
               strokeWidth="3"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -108,9 +114,9 @@ export default function LoginPage() {
           <div
             className="w-full rounded-lg px-4 py-3 text-sm"
             style={{
-              backgroundColor: 'var(--color-error-bg, #fef2f2)',
-              color: 'var(--color-error, #dc2626)',
-              border: '1px solid var(--color-error-border, #fecaca)',
+              backgroundColor: 'var(--color-error-bg)',
+              color: 'var(--color-error)',
+              border: '1px solid var(--color-error-border)',
             }}
           >
             {error}
@@ -158,7 +164,7 @@ export default function LoginPage() {
 
         <p
           className="text-xs text-center"
-          style={{ color: 'var(--color-text-tertiary, #9ca3af)' }}
+          style={{ color: 'var(--color-text-tertiary)' }}
         >
           登录即表示你同意将本服务仅用于学术研究目的。
         </p>

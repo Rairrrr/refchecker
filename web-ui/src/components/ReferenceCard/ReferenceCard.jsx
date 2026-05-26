@@ -140,14 +140,14 @@ function CollapsibleText({ text }) {
           onClick={() => setExpanded(e => !e)}
           title={expanded ? '收起' : '展开'}
           onMouseEnter={e => {
-            e.currentTarget.style.background = 'var(--color-bg-hover, #3a3a3a)'
-            e.currentTarget.style.borderColor = 'var(--color-text-secondary, #aaa)'
-            e.currentTarget.style.color = 'var(--color-text-primary, #eee)'
+            e.currentTarget.style.background = 'var(--color-bg-hover)'
+            e.currentTarget.style.borderColor = 'var(--color-text-secondary)'
+            e.currentTarget.style.color = 'var(--color-text-primary)'
           }}
           onMouseLeave={e => {
-            e.currentTarget.style.background = 'var(--color-bg-secondary, #2a2a2a)'
-            e.currentTarget.style.borderColor = 'var(--color-border, #555)'
-            e.currentTarget.style.color = 'var(--color-text-secondary, #aaa)'
+            e.currentTarget.style.background = 'var(--color-bg-secondary)'
+            e.currentTarget.style.borderColor = 'var(--color-border)'
+            e.currentTarget.style.color = 'var(--color-text-secondary)'
           }}
           style={{
             position: 'absolute',
@@ -158,10 +158,10 @@ function CollapsibleText({ text }) {
             justifyContent: 'center',
             width: '20px',
             height: '20px',
-            border: '1px solid var(--color-border, #555)',
+            border: '1px solid var(--color-border)',
             borderRadius: '4px',
-            background: 'var(--color-bg-secondary, #2a2a2a)',
-            color: 'var(--color-text-secondary, #aaa)',
+            background: 'var(--color-bg-secondary)',
+            color: 'var(--color-text-secondary)',
             cursor: 'pointer',
             padding: 0,
             fontSize: '12px',
