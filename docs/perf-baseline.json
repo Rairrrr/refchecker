@@ -1,5 +1,5 @@
 {
-  "infrastructure_failure": "Network preflight failed: HTTPS_PROXY points at 127.0.0.1:9; configure a reachable proxy or unset HTTP(S)_PROXY before running the baseline.",
+  "infrastructure_failure": "one or more references skipped/failed due infrastructure or exception",
   "metadata": {
     "cache_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\refchecker-benchmark-cache",
     "cache_state": "warm",
@@ -7,16 +7,614 @@
     "fast_exit_threshold_ms": 3000.0,
     "fixture_path": "E:\\CodeStudy\\AI-Illusion\\refchecker-src\\tests\\data\\benchmark_refs.bib",
     "fixture_sha256": "b7bfee55841432183c582b6f94d81482ce058abf9f51c0994ee787a803921119",
-    "generated_at": "2026-05-26T10:01:29+00:00",
+    "generated_at": "2026-05-26T10:52:35+00:00",
     "semantic_scholar_key_present": true,
-    "total_wall_seconds": 0.0
+    "total_wall_seconds": 686.7620411000098
   },
-  "results": [],
+  "results": [
+    {
+      "attempted_sources": [
+        "arxiv_citation",
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 21065.185999992536,
+      "error_summary": "",
+      "fast_exit": false,
+      "index": 1,
+      "key": "vaswani2017attention",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Attention Is All You Need",
+      "url": "https://www.semanticscholar.org/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776"
+    },
+    {
+      "attempted_sources": [
+        "arxiv_citation",
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 2192.717099998845,
+      "error_summary": "",
+      "fast_exit": true,
+      "index": 2,
+      "key": "devlin2018bert",
+      "source": "arxiv_citation",
+      "status": "verified",
+      "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+      "url": "https://arxiv.org/abs/1810.04805"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 1272.5941000098828,
+      "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1512.03385",
+      "fast_exit": true,
+      "index": 3,
+      "key": "he2016resnet",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Deep Residual Learning for Image Recognition",
+      "url": "https://www.semanticscholar.org/paper/2c03df8b48bf3fa39054345bafabfeff15bfd11d"
+    },
+    {
+      "attempted_sources": [
+        "acl_anthology",
+        "cn_papers",
+        "crossref",
+        "dblp",
+        "openalex",
+        "openreview",
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 37714.31490001851,
+      "error_summary": "unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic; checker failures: OpenReview: 'NoneType' object has no attribute 'strip'",
+      "fast_exit": false,
+      "index": 4,
+      "key": "goodfellow2014gan",
+      "source": "semantic_scholar",
+      "status": "unverified",
+      "title": "Generative Adversarial Nets",
+      "url": null
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 14261.874600022566,
+      "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1412.6980",
+      "fast_exit": false,
+      "index": 5,
+      "key": "kingma2014adam",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Adam: A Method for Stochastic Optimization",
+      "url": "https://www.semanticscholar.org/paper/a6cb366736791bcccc5c8639de5a8f9636bf87e8"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 3886.0414999944624,
+      "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/2103.00020",
+      "fast_exit": false,
+      "index": 6,
+      "key": "radford2021clip",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Learning Transferable Visual Models From Natural Language Supervision",
+      "url": "https://www.semanticscholar.org/paper/6f870f7f02a8c59c3e23f407f3ef00dd1dcf8fc4"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 5475.777999992715,
+      "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/2005.14165",
+      "fast_exit": false,
+      "index": 7,
+      "key": "brown2020language",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Language Models are Few-Shot Learners",
+      "url": "https://www.semanticscholar.org/paper/90abbc2cf38462b954ae1b772fac9532e2ccd8b0"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 43907.603800005745,
+      "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1910.10683",
+      "fast_exit": false,
+      "index": 8,
+      "key": "raffel2020t5",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer",
+      "url": "https://www.semanticscholar.org/paper/6c4b76232bb72897685d19b3d264c6ee3005bc2b"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 24209.3867000076,
+      "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/2010.11929",
+      "fast_exit": false,
+      "index": 9,
+      "key": "dosovitskiy2021vit",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale",
+      "url": "https://www.semanticscholar.org/paper/268d347e8a55b5eb82fb5e7d2f800e33c75ab18a"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 1.8352000042796135,
+      "error_summary": "",
+      "fast_exit": true,
+      "index": 10,
+      "key": "hochreiter1997lstm",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Long Short-Term Memory",
+      "url": "https://www.semanticscholar.org/paper/2e9d221c206e9503ceb452302d68d10e293f2a10"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 1.7121999990195036,
+      "error_summary": "year: Year mismatch: cited: 1995 source says: 2004",
+      "fast_exit": true,
+      "index": 11,
+      "key": "cortes1995support",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Support-vector networks",
+      "url": "https://www.semanticscholar.org/paper/24e6cf0796237f21c780a3f0c996817f57b3a1bd"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 1.3070999993942678,
+      "error_summary": "",
+      "fast_exit": true,
+      "index": 12,
+      "key": "breiman2001random",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Random Forests",
+      "url": "https://www.semanticscholar.org/paper/8e0be569ea77b8cb29bb0e8b031887630fe7a96c"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 1.6782000020612031,
+      "error_summary": "",
+      "fast_exit": true,
+      "index": 13,
+      "key": "rumelhart1986learning",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Learning representations by back-propagating errors",
+      "url": "https://www.semanticscholar.org/paper/052b1d8ce63b07fec3de9dbb583772d860b7c769"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 2.516899985494092,
+      "error_summary": "",
+      "fast_exit": true,
+      "index": 14,
+      "key": "lecun1998gradient",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Gradient-based learning applied to document recognition",
+      "url": "https://www.semanticscholar.org/paper/162d958ff885f1462aeda91cd72582323fd6a1f4"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 2.343000000109896,
+      "error_summary": "",
+      "fast_exit": true,
+      "index": 15,
+      "key": "mnih2015human",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Human-level control through deep reinforcement learning",
+      "url": "https://www.semanticscholar.org/paper/340f48901f72278f6bf78a04ee5b01df208cc508"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 2.1869000047445297,
+      "error_summary": "",
+      "fast_exit": true,
+      "index": 16,
+      "key": "silver2016mastering",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Mastering the game of Go with deep neural networks and tree search",
+      "url": "https://www.semanticscholar.org/paper/846aedd869a00c09b40f1f1f35673cb22bc87490"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 405.15020000748336,
+      "error_summary": "",
+      "fast_exit": true,
+      "index": 17,
+      "key": "lecun2015deep",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Deep learning",
+      "url": "https://www.semanticscholar.org/paper/2913c2bf3f92b5ae369400a42b2d27cc5bc05ecb"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 4045.7752000074834,
+      "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1310.4546",
+      "fast_exit": false,
+      "index": 18,
+      "key": "mikolov2013distributed",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Distributed Representations of Words and Phrases and their Compositionality",
+      "url": "https://www.semanticscholar.org/paper/87f40e6f3022adbc1f1905e3e506abad05a9964f"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 5261.401800002204,
+      "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1409.3215",
+      "fast_exit": false,
+      "index": 19,
+      "key": "sutskever2014sequence",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Sequence to Sequence Learning with Neural Networks",
+      "url": "https://www.semanticscholar.org/paper/cea967b59209c6be22829699f05b8b1ac4dc092d"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 48378.123800008325,
+      "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1409.0473",
+      "fast_exit": false,
+      "index": 20,
+      "key": "bahdanau2014neural",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Neural Machine Translation by Jointly Learning to Align and Translate",
+      "url": "https://www.semanticscholar.org/paper/fa72afa9b2cbc8f0d7b05d52548906610ffbb9c5"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 2650.4673000017647,
+      "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1303.5778",
+      "fast_exit": true,
+      "index": 21,
+      "key": "graves2013speech",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Speech Recognition with Deep Recurrent Neural Networks",
+      "url": "https://www.semanticscholar.org/paper/4177ec52d1b80ed57f2e72b0f9a42365f1a8598d"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 4980.369900004007,
+      "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1609.02907",
+      "fast_exit": false,
+      "index": 22,
+      "key": "kipf2017gcn",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Semi-Supervised Classification with Graph Convolutional Networks",
+      "url": "https://www.semanticscholar.org/paper/36eff562f65125511b5dfab68ce7f7a943c27478"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 5210.525500006042,
+      "error_summary": "author: Author 2 mismatch: cited: Rex Ying source says: Z. Ying; url: Reference could include arXiv URL: https://arxiv.org/abs/1706.02216",
+      "fast_exit": false,
+      "index": 23,
+      "key": "hamilton2017graphsage",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Inductive Representation Learning on Large Graphs",
+      "url": "https://www.semanticscholar.org/paper/6b7d6e6416343b2a122f8416e69059ce919026ef"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 3642.501299997093,
+      "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1802.05365",
+      "fast_exit": false,
+      "index": 24,
+      "key": "peters2018elmo",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Deep contextualized word representations",
+      "url": "https://www.semanticscholar.org/paper/3febb2bed8865945e7fddc99efd791887bb7e14f"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 23475.66959998221,
+      "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/2305.18462",
+      "fast_exit": false,
+      "index": 25,
+      "key": "mattern2023membership",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Membership inference attacks against language models via neighbourhood comparison",
+      "url": "https://www.semanticscholar.org/paper/cb754310302086dfbbcd098263200e2a03f65874"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 771.8997999909334,
+      "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1810.04805",
+      "fast_exit": true,
+      "index": 26,
+      "key": "devlin2019bert_yearoff",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+      "url": "https://www.semanticscholar.org/paper/df2b0e26d0599ce3e70df8a9da02e51594e0e992"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 73.48749999073334,
+      "error_summary": "author: First author mismatch: cited: Jian He source says: Kaiming He; url: Reference could include arXiv URL: https://arxiv.org/abs/1512.03385",
+      "fast_exit": true,
+      "index": 27,
+      "key": "he2016resnet_wrongauthor",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Deep Residual Learning for Image Recognition",
+      "url": "https://www.semanticscholar.org/paper/2c03df8b48bf3fa39054345bafabfeff15bfd11d"
+    },
+    {
+      "attempted_sources": [
+        "acl_anthology",
+        "cn_papers",
+        "crossref",
+        "dblp",
+        "openalex",
+        "openreview",
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 22070.655899995472,
+      "error_summary": "unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic; checker failures: OpenReview: 'NoneType' object has no attribute 'strip'",
+      "fast_exit": false,
+      "index": 28,
+      "key": "goodfellow2014gan_wrongvenue",
+      "source": "semantic_scholar",
+      "status": "unverified",
+      "title": "Generative Adversarial Nets",
+      "url": null
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 23918.67720001028,
+      "error_summary": "author: Author 2 mismatch: cited: Pablo D. A. Foncea source says: Paul D\u00fctting; url: Reference could include arXiv URL: https://arxiv.org/abs/1811.06114",
+      "fast_exit": false,
+      "index": 29,
+      "key": "correa2019prophet_wrongauthors",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Prophet inequalities for independent random variables from an unknown distribution",
+      "url": "https://www.semanticscholar.org/paper/2a8706d9c63db144a5587b33e03466a1160eaa52"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 8203.418499993859,
+      "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/2205.01833",
+      "fast_exit": false,
+      "index": 30,
+      "key": "priem2022openalex",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "OpenAlex: A fully-open index of scholarly works, authors, venues, institutions, and concepts",
+      "url": "https://www.semanticscholar.org/paper/88b8569f4c5ea548e8eac6cb68896251e85ca879"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 43068.74640000751,
+      "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1807.03748",
+      "fast_exit": false,
+      "index": 31,
+      "key": "oord2018cpc",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Representation Learning with Contrastive Predictive Coding",
+      "url": "https://www.semanticscholar.org/paper/b227f3e4c0dc96e5ac5426b85485a70f2175a205"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 22697.60480002151,
+      "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1609.03499",
+      "fast_exit": false,
+      "index": 32,
+      "key": "oord2016wavenet",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "WaveNet: A Generative Model for Raw Audio",
+      "url": "https://www.semanticscholar.org/paper/df0402517a7338ae28bc54acaac400de6b456a46"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 42996.13369998406,
+      "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1505.04597",
+      "fast_exit": false,
+      "index": 33,
+      "key": "ronneberger2015unet",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "U-Net: Convolutional Networks for Biomedical Image Segmentation",
+      "url": "https://www.semanticscholar.org/paper/6364fdaa0a0eccd823a779fcdd489173f938e91a"
+    },
+    {
+      "attempted_sources": [
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 22854.332100017928,
+      "error_summary": "url: Reference could include arXiv URL: https://arxiv.org/abs/1701.06538",
+      "fast_exit": false,
+      "index": 34,
+      "key": "shazeer2017moe",
+      "source": "semantic_scholar",
+      "status": "verified",
+      "title": "Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer",
+      "url": "https://www.semanticscholar.org/paper/510e26733aaff585d65701b9f1be7ca9d5afc586"
+    },
+    {
+      "attempted_sources": [
+        "acl_anthology",
+        "cn_papers",
+        "crossref",
+        "dblp",
+        "openalex",
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 15894.057199999224,
+      "error_summary": "unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic",
+      "fast_exit": false,
+      "index": 35,
+      "key": "fake2025quantum_citations",
+      "source": "semantic_scholar",
+      "status": "unverified",
+      "title": "Quantum Citation Alignment with Self-Healing Bibliographic Transformers",
+      "url": null
+    },
+    {
+      "attempted_sources": [
+        "acl_anthology",
+        "cn_papers",
+        "crossref",
+        "dblp",
+        "openalex",
+        "openreview",
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 32722.05790001317,
+      "error_summary": "unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic, OpenReview",
+      "fast_exit": false,
+      "index": 36,
+      "key": "fake2019sparse_retraining",
+      "source": "semantic_scholar",
+      "status": "unverified",
+      "title": "Efficient Neural Network Pruning Using Iterative Sparse Retraining",
+      "url": null
+    },
+    {
+      "attempted_sources": [
+        "arxiv_citation",
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 152056.4822999877,
+      "error_summary": "unverified: All available checkers failed: ArXiv: Could not fetch ArXiv BibTeX for 9999.99999; Semantic Scholar API failed: arxiv_api_network_error; url: Non-existent web page: https://arxiv.org/abs/9999.99999",
+      "fast_exit": false,
+      "index": 37,
+      "key": "fake9999arxiv",
+      "source": "arxiv_citation",
+      "status": "skipped",
+      "title": "Hallucinated Coconut Reasoning for Quantum Citation Alignment",
+      "url": "https://arxiv.org/abs/9999.99999"
+    },
+    {
+      "attempted_sources": [
+        "acl_anthology",
+        "cn_papers",
+        "crossref",
+        "dblp",
+        "openalex",
+        "openreview",
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 24064.552299998468,
+      "error_summary": "unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic, OpenReview",
+      "fast_exit": false,
+      "index": 38,
+      "key": "fake2017goodfellow_rl",
+      "source": "semantic_scholar",
+      "status": "unverified",
+      "title": "Reinforcement Learning with Adversarial Networks",
+      "url": null
+    },
+    {
+      "attempted_sources": [
+        "acl_anthology",
+        "cn_papers",
+        "crossref",
+        "dblp",
+        "openalex",
+        "openreview",
+        "semantic_scholar"
+      ],
+      "elapsed_ms": 23319.39630000852,
+      "error_summary": "unverified: Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, DBLP, ACL Anthology, Chinese Academic, OpenReview",
+      "fast_exit": false,
+      "index": 39,
+      "key": "fake2019self_organizing_transformers",
+      "source": "semantic_scholar",
+      "status": "unverified",
+      "title": "Self-Organizing Transformers for Cross-domain Representation Learning",
+      "url": null
+    }
+  ],
   "summary": {
-    "p50_ms": 0.0,
-    "p95_ms": 0.0,
-    "p99_ms": 0.0,
-    "source_breakdown": {},
-    "status_counts": {}
+    "p50_ms": 5368.58989999746,
+    "p95_ms": 43194.57501000724,
+    "p99_ms": 46724.031400007385,
+    "source_breakdown": {
+      "arxiv_citation": {
+        "count": 2,
+        "median_ms": 77124.59969999327
+      },
+      "semantic_scholar": {
+        "count": 37,
+        "median_ms": 5475.777999992715
+      }
+    },
+    "status_counts": {
+      "skipped": 1,
+      "unverified": 6,
+      "verified": 32
+    }
   }
 }
