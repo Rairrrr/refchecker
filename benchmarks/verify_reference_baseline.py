@@ -1,0 +1,468 @@
+#!/usr/bin/env python3
+"""End-to-end verify_reference latency baseline for RefChecker."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import statistics
+import sys
+import tempfile
+import time
+from collections import Counter, defaultdict
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Optional
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+DEFAULT_FIXTURE = ROOT / "tests" / "data" / "benchmark_refs.bib"
+DEFAULT_REPORT = ROOT / "docs" / "perf-baseline.md"
+DEFAULT_JSON = ROOT / "docs" / "perf-baseline.json"
+
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from refchecker.checkers.enhanced_hybrid_checker import EnhancedHybridReferenceChecker
+from refchecker.utils.bibtex_parser import parse_bibtex_references
+
+
+@dataclass
+class RefResult:
+    index: int
+    key: str
+    title: str
+    elapsed_ms: float
+    status: str
+    source: str
+    fast_exit: bool
+    url: Optional[str]
+    error_summary: str
+    attempted_sources: List[str]
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def load_references(path: Path) -> List[Dict[str, Any]]:
+    text = path.read_text(encoding="utf-8")
+    refs = parse_bibtex_references(text)
+    for index, ref in enumerate(refs, start=1):
+        ref["_benchmark_index"] = index
+    return refs
+
+
+def has_arxiv_id(ref: Dict[str, Any]) -> bool:
+    haystack = " ".join(
+        str(ref.get(field) or "")
+        for field in ("url", "doi", "journal", "venue", "raw_text")
+    ).lower()
+    return "arxiv.org" in haystack or "arxiv:" in haystack
+
+
+def has_source_that_avoids_ss(ref: Dict[str, Any]) -> bool:
+    url = str(ref.get("url") or "").lower()
+    return bool(ref.get("doi")) or has_arxiv_id(ref) or "aclanthology.org" in url or "openreview.net" in url
+
+
+def refs_requiring_semantic_scholar(refs: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    return [ref for ref in refs if not has_source_that_avoids_ss(ref)]
+
+
+def snapshot_api_counts(checker: EnhancedHybridReferenceChecker) -> Dict[str, tuple[int, int, int]]:
+    return {
+        name: (
+            int(stats.get("success", 0)),
+            int(stats.get("failure", 0)),
+            int(stats.get("throttled", 0)),
+        )
+        for name, stats in checker.api_stats.items()
+    }
+
+
+def changed_sources(
+    before: Dict[str, tuple[int, int, int]],
+    after: Dict[str, tuple[int, int, int]],
+) -> List[str]:
+    sources = []
+    for name in sorted(set(before) | set(after)):
+        if before.get(name, (0, 0, 0)) != after.get(name, (0, 0, 0)):
+            sources.append(name)
+    return sources
+
+
+def flatten_errors(errors: List[Dict[str, Any]]) -> str:
+    parts = []
+    for error in errors or []:
+        detail = (
+            error.get("error_details")
+            or error.get("warning_details")
+            or error.get("info_details")
+            or error.get("failure_reason")
+            or ""
+        )
+        error_type = error.get("error_type") or error.get("warning_type") or error.get("info_type") or "note"
+        if detail:
+            parts.append(f"{error_type}: {' '.join(str(detail).split())}")
+        else:
+            parts.append(str(error_type))
+    return "; ".join(parts)[:500]
+
+
+def is_infrastructure_timeout(errors: List[Dict[str, Any]]) -> bool:
+    text = flatten_errors(errors).lower()
+    timeout_markers = (
+        "request timed out",
+        "timed out",
+        "timeout",
+        "rate limited",
+        "temporarily unavailable",
+        "all available checkers failed",
+    )
+    return any(marker in text for marker in timeout_markers)
+
+
+def infer_source(verified_data: Optional[Dict[str, Any]], url: Optional[str], attempted: List[str]) -> str:
+    if isinstance(verified_data, dict):
+        source = verified_data.get("_matched_checker")
+        if source:
+            return str(source)
+    url_text = (url or "").lower()
+    if "arxiv.org" in url_text:
+        return "arxiv_citation"
+    if "doi.org" in url_text:
+        return "doi"
+    if "aclanthology.org" in url_text:
+        return "acl_anthology"
+    if attempted:
+        return attempted[-1]
+    return "none"
+
+
+def percentile(values: List[float], pct: float) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    if len(ordered) == 1:
+        return ordered[0]
+    rank = (len(ordered) - 1) * (pct / 100.0)
+    lower = int(rank)
+    upper = min(lower + 1, len(ordered) - 1)
+    weight = rank - lower
+    return ordered[lower] * (1 - weight) + ordered[upper] * weight
+
+
+def fmt_ms(value: float) -> str:
+    return f"{value:,.1f} ms"
+
+
+def fmt_seconds(value: float) -> str:
+    return f"{value:,.2f} s"
+
+
+def histogram(values: List[float], buckets: int = 10) -> List[str]:
+    if not values:
+        return ["(no successful timings)"]
+    lo = min(values)
+    hi = max(values)
+    if lo == hi:
+        return [f"{fmt_ms(lo)} | {'#' * len(values)} {len(values)}"]
+    width = (hi - lo) / buckets
+    counts = [0] * buckets
+    for value in values:
+        idx = min(int((value - lo) / width), buckets - 1)
+        counts[idx] += 1
+    lines = []
+    max_count = max(counts) or 1
+    for idx, count in enumerate(counts):
+        start = lo + width * idx
+        end = lo + width * (idx + 1)
+        bar = "#" * max(1, round((count / max_count) * 32)) if count else ""
+        lines.append(f"{fmt_ms(start)} - {fmt_ms(end)} | {bar} {count}")
+    return lines
+
+
+def source_breakdown(results: List[RefResult]) -> Dict[str, Dict[str, Any]]:
+    grouped: Dict[str, List[float]] = defaultdict(list)
+    for result in results:
+        grouped[result.source].append(result.elapsed_ms)
+    return {
+        source: {
+            "count": len(latencies),
+            "median_ms": statistics.median(latencies),
+        }
+        for source, latencies in sorted(grouped.items())
+    }
+
+
+def make_report(
+    metadata: Dict[str, Any],
+    results: List[RefResult],
+    infrastructure_failure: Optional[str] = None,
+) -> str:
+    complete_latencies = [r.elapsed_ms for r in results if r.status not in {"skipped", "failed"}]
+    status_counts = Counter(r.status for r in results)
+    sources = source_breakdown(results)
+    slowest = sorted(results, key=lambda r: r.elapsed_ms, reverse=True)[:5]
+    fast_exit_count = sum(1 for r in results if r.fast_exit)
+
+    lines = [
+        "# RefChecker verify_reference performance baseline",
+        "",
+        "## Run metadata",
+        f"- Generated: {metadata['generated_at']}",
+        f"- Fixture: `{metadata['fixture_path']}`",
+        f"- Fixture entries: {metadata['entry_count']}",
+        f"- Fixture sha256: `{metadata['fixture_sha256']}`",
+        f"- Semantic Scholar key present: {metadata['semantic_scholar_key_present']}",
+        f"- Cache state: {metadata['cache_state']}",
+        f"- Cache directory: `{metadata['cache_dir']}`",
+        f"- Fast-exit heuristic threshold: {metadata['fast_exit_threshold_ms']} ms",
+    ]
+    if infrastructure_failure:
+        lines.append(f"- Infrastructure status: {infrastructure_failure}")
+
+    lines.extend(
+        [
+            "",
+            "## Summary stats",
+            "| Metric | Value |",
+            "|---|---:|",
+            f"| Total references | {len(results)} |",
+            f"| Completed references | {len(complete_latencies)} |",
+            f"| Total wall-clock | {fmt_seconds(metadata['total_wall_seconds'])} |",
+            f"| p50 latency | {fmt_ms(percentile(complete_latencies, 50))} |",
+            f"| p95 latency | {fmt_ms(percentile(complete_latencies, 95))} |",
+            f"| p99 latency | {fmt_ms(percentile(complete_latencies, 99))} |",
+            f"| Fast-exit heuristic hits | {fast_exit_count} |",
+            "",
+            "## Status breakdown",
+            "| Status | Count |",
+            "|---|---:|",
+        ]
+    )
+    for status, count in sorted(status_counts.items()):
+        lines.append(f"| {status} | {count} |")
+
+    lines.extend(["", "## Per-source breakdown", "| Source | Count | Median latency |", "|---|---:|---:|"])
+    for source, stats in sources.items():
+        lines.append(f"| {source} | {stats['count']} | {fmt_ms(stats['median_ms'])} |")
+
+    lines.extend(["", "## Histogram", "```text", *histogram(complete_latencies), "```"])
+
+    lines.extend(
+        [
+            "",
+            "## Top 5 slowest individual refs",
+            "| # | Key | Status | Source | Latency | Fast exit | Error summary |",
+            "|---:|---|---|---|---:|---|---|",
+        ]
+    )
+    for result in slowest:
+        error_summary = result.error_summary.replace("|", "\\|") or "-"
+        lines.append(
+            f"| {result.index} | `{result.key}` | {result.status} | {result.source} | "
+            f"{fmt_ms(result.elapsed_ms)} | {str(result.fast_exit).lower()} | {error_summary} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            "## Reproducing",
+            "```powershell",
+            "cd E:\\CodeStudy\\AI-Illusion\\refchecker-src",
+            "python benchmarks\\verify_reference_baseline.py",
+            "```",
+        ]
+    )
+    return "\n".join(lines) + "\n"
+
+
+def write_outputs(
+    args: argparse.Namespace,
+    metadata: Dict[str, Any],
+    results: List[RefResult],
+    infrastructure_failure: Optional[str] = None,
+) -> None:
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.json.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(make_report(metadata, results, infrastructure_failure), encoding="utf-8")
+    payload = {
+        "metadata": metadata,
+        "infrastructure_failure": infrastructure_failure,
+        "summary": {
+            "p50_ms": percentile([r.elapsed_ms for r in results if r.status not in {"skipped", "failed"}], 50),
+            "p95_ms": percentile([r.elapsed_ms for r in results if r.status not in {"skipped", "failed"}], 95),
+            "p99_ms": percentile([r.elapsed_ms for r in results if r.status not in {"skipped", "failed"}], 99),
+            "status_counts": dict(Counter(r.status for r in results)),
+            "source_breakdown": source_breakdown(results),
+        },
+        "results": [asdict(result) for result in results],
+    }
+    args.json.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+
+
+def build_checker(args: argparse.Namespace, ss_api_key: Optional[str], cache_dir: Path) -> EnhancedHybridReferenceChecker:
+    return EnhancedHybridReferenceChecker(
+        semantic_scholar_api_key=ss_api_key,
+        contact_email=os.getenv("REFCHECKER_CONTACT_EMAIL"),
+        cache_dir=str(cache_dir),
+    )
+
+
+def run_benchmark(args: argparse.Namespace) -> int:
+    refs = load_references(args.fixture)
+    if args.max_refs:
+        refs = refs[: args.max_refs]
+
+    ss_api_key = os.getenv("SEMANTIC_SCHOLAR_API_KEY") or None
+    ss_required = refs_requiring_semantic_scholar(refs)
+    generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+    cache_dir = args.cache_dir
+    temp_cache = None
+    if cache_dir is None:
+        if args.cache_state == "cold":
+            temp_cache = tempfile.TemporaryDirectory(prefix="refchecker-bench-cold-")
+            cache_dir = Path(temp_cache.name)
+        else:
+            cache_dir = Path(tempfile.gettempdir()) / "refchecker-benchmark-cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+
+    metadata = {
+        "generated_at": generated_at,
+        "fixture_path": str(args.fixture),
+        "fixture_sha256": sha256_file(args.fixture),
+        "entry_count": len(refs),
+        "semantic_scholar_key_present": bool(ss_api_key),
+        "cache_state": args.cache_state,
+        "cache_dir": str(cache_dir),
+        "fast_exit_threshold_ms": args.fast_exit_threshold_ms,
+        "total_wall_seconds": 0.0,
+    }
+
+    if ss_required and not ss_api_key and not args.allow_public_semantic_scholar:
+        infrastructure_failure = (
+            "Semantic Scholar key missing; set SEMANTIC_SCHOLAR_API_KEY or rerun "
+            "with --allow-public-semantic-scholar for a best-effort public-API run."
+        )
+        write_outputs(args, metadata, [], infrastructure_failure)
+        print(infrastructure_failure)
+        if temp_cache:
+            temp_cache.cleanup()
+        return 2
+
+    checker = build_checker(args, ss_api_key, cache_dir)
+    results: List[RefResult] = []
+    infrastructure_failure = None
+    batch_start = time.perf_counter()
+
+    for index, ref in enumerate(refs, start=1):
+        before = snapshot_api_counts(checker)
+        retry_sleep_before = getattr(checker, "_api_retry_sleep_time", 0.0)
+        ref_start = time.perf_counter()
+        verified_data = None
+        errors: List[Dict[str, Any]] = []
+        url = None
+        status = "failed"
+        try:
+            verified_data, errors, url = checker.verify_reference(ref)
+            if verified_data is not None:
+                status = "verified"
+            elif is_infrastructure_timeout(errors):
+                status = "skipped"
+            else:
+                status = "unverified"
+        except Exception as exc:
+            errors = [{"error_type": "exception", "error_details": f"{type(exc).__name__}: {exc}"}]
+            status = "failed"
+        elapsed_ms = (time.perf_counter() - ref_start) * 1000.0
+        after = snapshot_api_counts(checker)
+        attempted = changed_sources(before, after)
+        source = infer_source(verified_data, url, attempted)
+        retry_sleep_delta_ms = (getattr(checker, "_api_retry_sleep_time", 0.0) - retry_sleep_before) * 1000.0
+        fast_exit = (
+            status == "verified"
+            and source != "none"
+            and elapsed_ms <= args.fast_exit_threshold_ms
+            and retry_sleep_delta_ms < 1.0
+        )
+        results.append(
+            RefResult(
+                index=index,
+                key=str(ref.get("bibtex_key") or f"ref-{index}"),
+                title=str(ref.get("title") or "")[:160],
+                elapsed_ms=elapsed_ms,
+                status=status,
+                source=source,
+                fast_exit=fast_exit,
+                url=url,
+                error_summary=flatten_errors(errors),
+                attempted_sources=attempted,
+            )
+        )
+
+    metadata["total_wall_seconds"] = time.perf_counter() - batch_start
+    if any(result.status in {"skipped", "failed"} for result in results):
+        infrastructure_failure = "one or more references skipped/failed due infrastructure or exception"
+
+    write_outputs(args, metadata, results, infrastructure_failure)
+    print(
+        "Benchmark complete: "
+        f"{len(results)} refs, p50={fmt_ms(percentile([r.elapsed_ms for r in results if r.status not in {'skipped', 'failed'}], 50))}, "
+        f"p95={fmt_ms(percentile([r.elapsed_ms for r in results if r.status not in {'skipped', 'failed'}], 95))}, "
+        f"report={args.report}"
+    )
+    if temp_cache:
+        temp_cache.cleanup()
+    return 2 if infrastructure_failure else 0
+
+
+def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Run a reproducible verify_reference latency baseline and write markdown/json reports."
+    )
+    parser.add_argument("--fixture", type=Path, default=DEFAULT_FIXTURE, help="BibTeX fixture to benchmark.")
+    parser.add_argument("--report", type=Path, default=DEFAULT_REPORT, help="Markdown report output path.")
+    parser.add_argument("--json", type=Path, default=DEFAULT_JSON, help="JSON sidecar output path.")
+    parser.add_argument("--cache-state", choices=("warm", "cold"), default="warm", help="Cache state label and behavior.")
+    parser.add_argument("--cache-dir", type=Path, default=None, help="Optional API cache directory.")
+    parser.add_argument("--max-refs", type=int, default=None, help="Limit references for smoke testing.")
+    parser.add_argument(
+        "--fast-exit-threshold-ms",
+        type=float,
+        default=3000.0,
+        help="Heuristic threshold for marking fast-exit references.",
+    )
+    parser.add_argument(
+        "--allow-public-semantic-scholar",
+        action="store_true",
+        help="Run weak-ID references without SEMANTIC_SCHOLAR_API_KEY using the public SS endpoint.",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    args = parse_args(argv)
+    args.fixture = args.fixture.resolve()
+    args.report = args.report.resolve()
+    args.json = args.json.resolve()
+    if args.cache_dir is not None:
+        args.cache_dir = args.cache_dir.resolve()
+    if not args.fixture.exists():
+        print(f"Fixture not found: {args.fixture}", file=sys.stderr)
+        return 2
+    return run_benchmark(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
