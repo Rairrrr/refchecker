@@ -16,6 +16,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
+from urllib.parse import urlparse
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,6 +77,19 @@ def has_source_that_avoids_ss(ref: Dict[str, Any]) -> bool:
 
 def refs_requiring_semantic_scholar(refs: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return [ref for ref in refs if not has_source_that_avoids_ss(ref)]
+
+
+def dead_proxy_from_env() -> Optional[str]:
+    for name in ("HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "https_proxy", "http_proxy", "all_proxy"):
+        value = os.getenv(name)
+        if not value:
+            continue
+        parsed = urlparse(value)
+        host = (parsed.hostname or "").lower()
+        port = parsed.port
+        if host in {"127.0.0.1", "localhost"} and port == 9:
+            return f"{name} points at {host}:{port}"
+    return None
 
 
 def snapshot_api_counts(checker: EnhancedHybridReferenceChecker) -> Dict[str, tuple[int, int, int]]:
@@ -214,6 +228,7 @@ def make_report(
     sources = source_breakdown(results)
     slowest = sorted(results, key=lambda r: r.elapsed_ms, reverse=True)[:5]
     fast_exit_count = sum(1 for r in results if r.fast_exit)
+    total_references = len(results) if results else int(metadata.get("entry_count", 0))
 
     lines = [
         "# RefChecker verify_reference performance baseline",
@@ -237,7 +252,7 @@ def make_report(
             "## Summary stats",
             "| Metric | Value |",
             "|---|---:|",
-            f"| Total references | {len(results)} |",
+            f"| Total references | {total_references} |",
             f"| Completed references | {len(complete_latencies)} |",
             f"| Total wall-clock | {fmt_seconds(metadata['total_wall_seconds'])} |",
             f"| p50 latency | {fmt_ms(percentile(complete_latencies, 50))} |",
@@ -350,6 +365,18 @@ def run_benchmark(args: argparse.Namespace) -> int:
         "total_wall_seconds": 0.0,
     }
 
+    proxy_failure = None if args.skip_network_preflight else dead_proxy_from_env()
+    if proxy_failure:
+        infrastructure_failure = (
+            f"Network preflight failed: {proxy_failure}; configure a reachable proxy "
+            "or unset HTTP(S)_PROXY before running the baseline."
+        )
+        write_outputs(args, metadata, [], infrastructure_failure)
+        print(infrastructure_failure)
+        if temp_cache:
+            temp_cache.cleanup()
+        return 2
+
     if ss_required and not ss_api_key and not args.allow_public_semantic_scholar:
         infrastructure_failure = (
             "Semantic Scholar key missing; set SEMANTIC_SCHOLAR_API_KEY or rerun "
@@ -447,6 +474,11 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         "--allow-public-semantic-scholar",
         action="store_true",
         help="Run weak-ID references without SEMANTIC_SCHOLAR_API_KEY using the public SS endpoint.",
+    )
+    parser.add_argument(
+        "--skip-network-preflight",
+        action="store_true",
+        help="Skip the quick proxy sanity check and attempt live network calls anyway.",
     )
     return parser.parse_args(argv)
 

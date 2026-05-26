@@ -1,0 +1,22 @@
+{
+  "infrastructure_failure": "Network preflight failed: HTTPS_PROXY points at 127.0.0.1:9; configure a reachable proxy or unset HTTP(S)_PROXY before running the baseline.",
+  "metadata": {
+    "cache_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\refchecker-benchmark-cache",
+    "cache_state": "warm",
+    "entry_count": 39,
+    "fast_exit_threshold_ms": 3000.0,
+    "fixture_path": "E:\\CodeStudy\\AI-Illusion\\refchecker-src\\tests\\data\\benchmark_refs.bib",
+    "fixture_sha256": "b7bfee55841432183c582b6f94d81482ce058abf9f51c0994ee787a803921119",
+    "generated_at": "2026-05-26T10:01:29+00:00",
+    "semantic_scholar_key_present": true,
+    "total_wall_seconds": 0.0
+  },
+  "results": [],
+  "summary": {
+    "p50_ms": 0.0,
+    "p95_ms": 0.0,
+    "p99_ms": 0.0,
+    "source_breakdown": {},
+    "status_counts": {}
+  }
+}
