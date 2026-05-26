@@ -87,7 +87,28 @@ export const useConfigStore = create((set, get) => ({
           logger.info('ConfigStore', 'Not authenticated, skipping retries')
           break
         }
-        
+
+        // Don't retry on 410 — this fork has permanently retired the
+        // /api/llm-configs* endpoints (no-LLM stance, see contract test
+        // test_every_retired_endpoint_raises_410_first). Retrying with
+        // exponential backoff burns ~31 s per page load and floods the
+        // dev console with red error rows for a feature that doesn't
+        // exist. Treat it as "no configs available" and clear the error
+        // state so the UI doesn't surface a spurious "Failed to connect
+        // to server" toast.
+        if (error.response?.status === 410) {
+          logger.info('ConfigStore', 'LLM configs retired (410 Gone); deterministic-only mode')
+          set({
+            configs: [],
+            selectedConfigId: null,
+            selectedExtractionConfigId: null,
+            selectedHallucinationConfigId: null,
+            isLoading: false,
+            error: null,
+          })
+          return
+        }
+
         if (attempt < maxRetries) {
           // Exponential backoff: 1s, 2s, 4s, 8s, 16s
           const delay = baseDelay * Math.pow(2, attempt - 1)

@@ -236,17 +236,24 @@ const HistoryItem = memo(function HistoryItem({ item, isSelected, compact = fals
           className="flex-1 min-w-0"
           style={{
             fontSize: 'var(--type-body-sm)',
-            color: 'var(--color-ink)',
+            // Mute the placeholder row so it's visually a draft, not an
+            // identical twin of the top-of-sidebar "新建核查" CTA. The
+            // primary label there is the action ("create a new check");
+            // here it's a state indicator ("the empty draft you're in
+            // right now"), and conflating them under the same wording
+            // confuses users.
+            color: isPlaceholder ? 'var(--color-muted)' : 'var(--color-ink)',
             fontWeight: 500,
+            fontStyle: isPlaceholder ? 'italic' : 'normal',
             lineHeight: 1.3,
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
           }}
-          title={authorShort || displayLabel}
+          title={isPlaceholder ? '尚未提交的当前核查草稿' : (authorShort || displayLabel)}
         >
           {isPlaceholder
-            ? '新建核查'
+            ? '当前草稿'
             : (authorShort || displayLabel)}
         </div>
 
