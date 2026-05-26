@@ -465,4 +465,12 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    exit_code = main()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    # The hybrid checker intentionally shuts fallback pools with wait=False so
+    # slow cancelled network calls do not block verification latency. In a
+    # standalone benchmark those non-daemon worker threads can keep Python alive
+    # after the report is written, so terminate the process with the recorded
+    # benchmark exit code.
+    os._exit(exit_code)
