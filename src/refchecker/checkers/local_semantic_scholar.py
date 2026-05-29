@@ -37,7 +37,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from refchecker.utils.doi_utils import extract_doi_from_url, compare_dois, construct_doi_url
 from refchecker.utils.error_utils import create_author_error, create_doi_error, create_venue_warning, format_title_mismatch
-from refchecker.utils.text_utils import normalize_author_name, normalize_paper_title, is_name_match, compare_authors, calculate_title_similarity, compare_titles_with_latex_cleaning, strip_latex_commands, are_venues_substantially_different, is_missing_title_spacing_artifact
+from refchecker.utils.text_utils import normalize_author_name, normalize_paper_title, is_name_match, compare_authors, calculate_title_similarity, compare_titles_with_latex_cleaning, strip_latex_commands, are_venues_substantially_different, is_missing_title_spacing_artifact, is_source_title_corruption
 from refchecker.utils.url_utils import extract_arxiv_id_from_url, get_best_available_url, construct_semantic_scholar_url
 from refchecker.utils.db_utils import process_semantic_scholar_result, process_semantic_scholar_results
 from refchecker.config.settings import get_config
@@ -689,11 +689,31 @@ class LocalNonArxivReferenceChecker:
             title_similarity = compare_titles_with_latex_cleaning(title, found_title)
             if title_similarity < SIMILARITY_THRESHOLD:
                 clean_cited_title = strip_latex_commands(title)
-                errors.append({
-                    'error_type': 'title',
-                    'error_details': format_title_mismatch(clean_cited_title, found_title),
-                    'ref_title_correct': found_title
-                })
+                # The local DB is built from Semantic Scholar data and carries
+                # the same corrupted-title records (e.g. ReAct's title stored as
+                # "LANGUAGE MODELS"). Use the shared gate so live and local S2
+                # render the SAME verdict for an identity-confirmed paper with a
+                # malformed source title — a suggestion, not a hard title error.
+                if is_source_title_corruption(
+                    title, found_title, authors, paper_data.get('authors', []),
+                    year, paper_data.get('year'),
+                ):
+                    errors.append({
+                        'info_type': 'source_title_corruption',
+                        'info_details': (
+                            format_title_mismatch(clean_cited_title, found_title)
+                            + "\n       note: source database title looks truncated/"
+                            "corrupted; paper identity confirmed by author + year match"
+                        ),
+                        'cited_value': clean_cited_title,
+                        'actual_value': found_title,
+                    })
+                else:
+                    errors.append({
+                        'error_type': 'title',
+                        'error_details': format_title_mismatch(clean_cited_title, found_title),
+                        'ref_title_correct': found_title
+                    })
         
         # Verify authors
         if authors and paper_data.get('authors'):

@@ -4467,6 +4467,110 @@ def compare_titles_with_latex_cleaning(cited_title: str, database_title: str) ->
     return calculate_title_similarity(artifact_cited, artifact_database)
 
 
+def is_source_title_corruption(
+    cited_title: str,
+    found_title: str,
+    cited_authors: list = None,
+    found_authors: list = None,
+    cited_year=None,
+    found_year=None,
+) -> bool:
+    """Return True when a sub-threshold title match is best explained by a
+    corrupted *source-database* title rather than a wrong or fabricated citation.
+
+    Background: Semantic Scholar occasionally serves a truncated, upper-cased
+    title fragment for an otherwise correctly-indexed paper. Observed case: the
+    ReAct paper (CorpusId 252762395) is served with its ``title`` field as the
+    bare fragment ``"LANGUAGE MODELS"`` while its authors and year are correct.
+    The cited title is right; the database record is wrong.
+
+    ALL of the following must hold — each guards a distinct abuse path that a
+    red-team review demonstrated against an earlier, looser version of this gate:
+
+      1. ``found_title`` is a proper substring of ``cited_title`` (after markup
+         and case normalization) but NOT a prefix of it. The corruption shape is
+         a truncated tail/interior fragment ("...in Language Models" -> "LANGUAGE
+         MODELS"); a found title at the START of the cited title is the "real
+         title + fabricated subtitle" attack shape and must stay an error.
+      2. ``found_title`` is *malformed*: ALL-CAPS with >= 2 alphabetic words. A
+         clean, well-formed shorter title ("Attention Is All You Need") keeps
+         normal casing and is indistinguishable from a legitimate citation that
+         merely appended a subtitle. Without this guard a fabricated superstring
+         title ("Attention Is All You Need: A Survey of New Methods") over a real
+         short paper would be laundered into a suggestion.
+      3. ``cited_year`` and ``found_year`` are both present and within 1 year.
+      4. >= 80% of the cited authors match a found author via
+         ``enhanced_name_match``. A bare ``compare_authors`` is insufficient: for
+         > 5 authors it only checks count + first author, so a same-count list
+         with a fabricated tail would pass.
+
+    A genuinely wrong / hallucinated title fails (1) or (2); a wrong-paper match
+    fails (4); a year-shifted near-duplicate fails (3). The gate's only effect is
+    to spare a paper whose identity is independently confirmed from a false title
+    error on corrupted upstream metadata.
+    """
+    if not cited_title or not found_title:
+        return False
+
+    norm_cited = strip_latex_commands(strip_html_markup(cited_title)).strip()
+    norm_found = strip_latex_commands(strip_html_markup(found_title)).strip()
+    low_cited = norm_cited.lower()
+    low_found = norm_found.lower()
+
+    # (1) proper substring — the truncation shape — but NOT a prefix of the
+    # cited title. The corruption fingerprint is a truncated tail/interior
+    # fragment ("...in Language Models" -> "LANGUAGE MODELS"). A found title at
+    # the START of the cited title is the "real title + fabricated subtitle"
+    # shape (cited "AI PLANNING: A New Survey", found "AI PLANNING") and must
+    # stay an error even when the real short title is genuinely all-caps.
+    if not low_found or low_found == low_cited or low_found not in low_cited:
+        return False
+    if low_cited.startswith(low_found):
+        return False
+
+    # (2) malformed: ALL-CAPS with >= 2 alphabetic words
+    alpha_words = [w for w in re.findall(r"[A-Za-z]+", norm_found) if len(w) > 1]
+    if len(alpha_words) < 2:
+        return False
+    if any(c.islower() for c in norm_found):
+        return False
+
+    # (3) year present on both sides and within 1
+    if cited_year in (None, 0, '') or found_year in (None, 0, ''):
+        return False
+    try:
+        if abs(int(cited_year) - int(found_year)) > 1:
+            return False
+    except (TypeError, ValueError):
+        return False
+
+    # (4) strong author coverage (>= 80% of cited authors matched)
+    if not cited_authors or not found_authors:
+        return False
+
+    def _name(author) -> str:
+        if isinstance(author, dict):
+            return (author.get('name') or '').strip()
+        return str(author or '').strip()
+
+    cited_names = [n for n in (_name(a) for a in cited_authors) if n]
+    found_names = [n for n in (_name(a) for a in found_authors) if n]
+    if not cited_names or not found_names:
+        return False
+    # One-to-one (greedy) matching: each found author is consumed at most once,
+    # so a list of duplicate cited names cannot all match a single real found
+    # author to fake 100% coverage.
+    used = [False] * len(found_names)
+    matched = 0
+    for c in cited_names:
+        for j, f in enumerate(found_names):
+            if not used[j] and enhanced_name_match(c, f):
+                used[j] = True
+                matched += 1
+                break
+    return (matched / len(cited_names)) >= 0.8
+
+
 def is_missing_title_spacing_artifact(cited_title: str, found_title: str) -> bool:
     """Return True when titles differ only because extracted text lost word spaces."""
     if not cited_title or not found_title:

@@ -33,7 +33,7 @@ import threading
 from typing import Dict, List, Tuple, Optional, Any, Union
 from refchecker.utils.doi_utils import extract_doi_from_url, is_valid_doi_format
 from refchecker.utils.url_utils import construct_semantic_scholar_url
-from refchecker.utils.text_utils import normalize_text, clean_title_basic, find_best_match, is_name_match, are_venues_substantially_different, calculate_title_similarity, compare_authors, clean_title_for_search, strip_latex_commands, compare_titles_with_latex_cleaning
+from refchecker.utils.text_utils import normalize_text, clean_title_basic, find_best_match, is_name_match, are_venues_substantially_different, calculate_title_similarity, compare_authors, clean_title_for_search, strip_latex_commands, compare_titles_with_latex_cleaning, is_source_title_corruption
 from refchecker.utils.error_utils import format_title_mismatch
 from refchecker.utils.arxiv_rate_limiter import ArXivRateLimiter, arxiv_cached_get
 from refchecker.config.settings import get_config
@@ -1179,11 +1179,37 @@ class NonArxivReferenceChecker:
         if found_title and title_similarity < SIMILARITY_THRESHOLD:
             # Clean the title for display (remove LaTeX commands like {LLM}s -> LLMs)
             clean_cited_title = strip_latex_commands(title)
-            errors.append({
-                'error_type': 'title',
-                'error_details': format_title_mismatch(clean_cited_title, found_title),
-                'ref_title_correct': paper_data.get('title', '')
-            })
+            if is_source_title_corruption(
+                title, found_title, authors, paper_data.get('authors', []),
+                year, paper_data.get('year'),
+            ):
+                # Same paper (strong author overlap + matching year confirm it)
+                # but the source database stored a truncated/garbled title —
+                # e.g. Semantic Scholar serves the ReAct paper (CorpusId
+                # 252762395) with its title field as the bare fragment
+                # "LANGUAGE MODELS". The citation is correct; the database
+                # record is not. Demote from a hard title error to an
+                # informational suggestion, matching how the existence-first
+                # model treats other confirmed-identity field diffs. The
+                # substring + all-caps + author + year gate keeps a genuinely
+                # wrong/hallucinated title a hard error — see
+                # tests/unit/test_semantic_scholar_corrupted_title.py.
+                errors.append({
+                    'info_type': 'source_title_corruption',
+                    'info_details': (
+                        format_title_mismatch(clean_cited_title, found_title)
+                        + "\n       note: source database title looks truncated/"
+                        "corrupted; paper identity confirmed by author + year match"
+                    ),
+                    'cited_value': clean_cited_title,
+                    'actual_value': found_title,
+                })
+            else:
+                errors.append({
+                    'error_type': 'title',
+                    'error_details': format_title_mismatch(clean_cited_title, found_title),
+                    'ref_title_correct': paper_data.get('title', '')
+                })
         
         # Verify authors
         if authors and paper_data.get('authors'):
