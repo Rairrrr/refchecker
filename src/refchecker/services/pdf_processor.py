@@ -11,6 +11,12 @@ from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
 
+# Upper bound on a sliced bibliography section. Review / survey papers
+# (especially Elsevier) legitimately carry 200+ references and 50-80KB
+# reference sections, so this must be generous enough not to silently drop
+# real entries. Truncation is cut at an entry boundary and logged at WARNING.
+MAX_BIBLIOGRAPHY_CHARS = 200000
+
 @dataclass
 class Paper:
     """Represents a paper with metadata"""
@@ -181,6 +187,11 @@ class PDFProcessor:
         # line-number artifacts, or colons around the header, so the patterns
         # must be tolerant of surrounding noise while still requiring a word
         # boundary to avoid matching "cross-references" or "refer to".
+        #
+        # Chinese support note: 中文论文 PDF 抽取出来的「参考文献」常常被字符
+        # 间距撑开（"参 考 文 献" 或 "参　考　文　献"），所以我们
+        # 允许相邻汉字之间出现空白或全角空格。Chinese fork: 2025-05 — see
+        # tests/unit/test_pdf_bibliography_extraction.py for the fixture set.
         bib_headers = [
             # Numbered section headers: "7. References", "12 References"
             r'\n[\s\d\t\r\xa0]*\d+\.?\s+(?:REFERENCES|References|BIBLIOGRAPHY|Bibliography)\s*:?\s*\n',
@@ -193,6 +204,25 @@ class PDFProcessor:
             r'\d+\s*\t\s*(?:References|REFERENCES)\s*\d*\s*\t',
             # Header preceded by spaces/line-nums without a newline (e.g., "477 REFERENCES 478")
             r'\s(?:REFERENCES|References|BIBLIOGRAPHY|Bibliography)\s*:?\s+(?=\d|[A-Z])',
+            # Drop-cap / letter-spaced headings from PDF extraction. Two-column
+            # IEEE/ACM PDFs frequently split the first letter onto its own line
+            # ("R\nEFERENCES") or track the heading out ("R E F E R E N C E S").
+            # The \s* between letters tolerates both shapes; regex backtracking
+            # still lets the trailing \n anchor the slice start. Mirrors the
+            # pattern in core.refchecker.find_bibliography_section (keep in sync).
+            r'\n[\s\d\t\r\xa0]*R\s*E\s*F\s*E\s*R\s*E\s*N\s*C\s*E\s*S\s*:?\s*\n',
+            r'\n[\s\d\t\r\xa0]*B\s*I\s*B\s*L\s*I\s*O\s*G\s*R\s*A\s*P\s*H\s*Y\s*:?\s*\n',
+            # Chinese: 参考文献 on its own line (most common shape).
+            # The character class [\s　] covers ASCII whitespace plus
+            # the CJK full-width space U+3000 that PDF extraction often
+            # inserts between characters of a tracked-out heading.
+            r'\n[\s　\d\t\r\xa0]*参[\s　]*考[\s　]*文[\s　]*献\s*:?\s*\n',
+            # Chinese: numbered section header "5. 参考文献" / "5 参考文献"
+            r'\n[\s　\d\t\r\xa0]*\d+\.?\s*参[\s　]*考[\s　]*文[\s　]*献\s*:?\s*\n',
+            # Chinese: header where the first ref starts on the same line
+            # (no trailing newline) — common in bilingual papers where the
+            # GB/T 7714 list starts with "[1]" immediately after.
+            r'\n[\s　\d\t\r\xa0]*参[\s　]*考[\s　]*文[\s　]*献\s*:?\s+(?=\[\d|\d+\.|[A-Z一-鿿])',
         ]
         
         # Find bibliography section — try each pattern, keep the LAST match
@@ -225,7 +255,7 @@ class PDFProcessor:
         end_markers = [
             r'\n\s*APPENDIX\s*[A-Z]?\s*\n',
             r'\n\s*Appendix\s*[A-Z]?\s*\n',
-            r'\n\s*[A-Z]\s+(?:[A-Z]\s+)?(?:[A-Z]{2,}|[A-Z][a-z]+)(?:\s+(?:[A-Z]{2,}|[A-Z][a-z]+|[a-z]+|\d+(?:\.\d+)?))*\s*\n',  # Pattern like "A LRE Dataset", "B ADDITIONAL RESULTS"
+            r'\n\s*[A-Z]\s+(?:[A-Z]\s+)?(?:[A-Z]{2,}|[A-Z][a-z]+)(?:\s+(?:[A-Z]{2,}|[A-Z][a-z]+|[a-z]+|\d+(?:\.\d+)?))*\d*\s*\n',  # Pattern like "A LRE Dataset", "B ADDITIONAL RESULTS", or "A Related Work450" (NeurIPS line-numbered drafts)
             r'\n\s*[A-Z]\.\d+\s+.*\n',  # Pattern like "A.1 Dataset Details"
             r'\nTable\s+\d+:.*\n[A-Z]\s+[A-Z]',  # Table followed by appendix section
             r'\n\s*SUPPLEMENTARY\s+MATERIAL\s*\n',
@@ -274,10 +304,22 @@ class PDFProcessor:
                     bib_text = bib_text[:potential_end].strip()
                     logger.debug(f"Bibliography truncated after reference [{max_ref_num}]")
         
-        # Final fallback: limit to reasonable length
-        if len(bib_text) > 50000:
-            bib_text = bib_text[:50000]
-            logger.debug("Bibliography section truncated to 50KB limit")
+        # Final safety bound on slice length. The old 50KB cap silently
+        # dropped real entries mid-list on long Elsevier / survey reference
+        # sections — the user saw a clean verdict while ~30+ refs were never
+        # checked. Use a generous bound, cut at an ENTRY boundary (last
+        # newline) rather than mid-entry, and log at WARNING so a truncation
+        # is never silent.
+        if len(bib_text) > MAX_BIBLIOGRAPHY_CHARS:
+            boundary = bib_text.rfind('\n', 0, MAX_BIBLIOGRAPHY_CHARS)
+            cut = boundary if boundary > MAX_BIBLIOGRAPHY_CHARS // 2 else MAX_BIBLIOGRAPHY_CHARS
+            dropped = len(bib_text) - cut
+            bib_text = bib_text[:cut]
+            logger.warning(
+                f"Bibliography section exceeded {MAX_BIBLIOGRAPHY_CHARS} chars; "
+                f"truncated at entry boundary ({dropped} chars dropped) — some "
+                "trailing references may not be checked"
+            )
         
         logger.debug(f"Found bibliography section: {len(bib_text)} characters")
         return bib_text
