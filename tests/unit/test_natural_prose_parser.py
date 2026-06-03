@@ -158,6 +158,28 @@ def test_extracts_doi_when_present():
     assert doi_entry["doi"].startswith("10.1145/")
 
 
+def test_repairs_pdf_glued_title_and_venue_boundaries():
+    text = (
+        "Theodore R. Sumers, Shunyu Yao, Karthik Narasimhan, and Thomas L. Griffiths. "
+        "Cognitive architectures for language agents.Transactions on Machine Learning "
+        "Research, 2024. URL https://openreview.net/forum?id=1i6ZCvflQJ.\n"
+        "Jiawen Shi, Yixin Liu, Pan Zhou, and Lichao Sun. Prompt injection attack to "
+        "tool selection in LLM agents. InNetwork and Distributed System Security "
+        "Symposium (NDSS), 2026. URL https://www.ndss-symposium.org/papers/example/."
+    )
+
+    refs = parse_natural_prose_references(text)
+
+    cognitive = next((r for r in refs if r["title"].startswith("Cognitive architectures")), None)
+    assert cognitive is not None
+    assert cognitive["title"] == "Cognitive architectures for language agents"
+    assert cognitive["venue"] == "Transactions on Machine Learning Research"
+
+    ndss = next((r for r in refs if r["title"].startswith("Prompt injection")), None)
+    assert ndss is not None
+    assert ndss["venue"] == "Network and Distributed System Security Symposium (NDSS)"
+
+
 # ─────────────────────────  Robustness  ─────────────────────────
 
 
@@ -352,6 +374,62 @@ def test_parses_apa_bare_year_after_initial_period():
     assert "2018" not in " ".join(alam["authors"])
 
 
+def test_parses_apa_bare_year_after_et_al():
+    text = (
+        "Fang, F., Wang, T., Tan, S., Chen, S., Zhou, T., Zhang, W., et al., "
+        "2022. Network Structure and Community Evolution Online: Behavioral "
+        "and Emotional Changes in Response to COVID-19. Frontiers in Public "
+        "Health 9. https://doi.org/10.3389/fpubh.2021.813234.\n"
+        "Farzindar, A.A., Inkpen, D., 2020. Natural language processing for "
+        "social media. Synthesis Lectures on Human Language Technologies "
+        "13 (2), 1-219."
+    )
+    refs = parse_natural_prose_references(text)
+
+    fang = refs[0]
+    assert fang["title"].startswith("Network Structure and Community Evolution Online")
+    assert fang["authors"][-1] == "et al"
+    assert fang["year"] == 2022
+
+
+def test_skips_short_container_continuation_stubs():
+    text = (
+        "An, L., Han, Y., Yi, X., & Li, G. 2019. Prediction of microblogging "
+        "influence and measuring of topical influence in the context of "
+        "terrorist events. Paper presented at the 17th International "
+        "Conference on Scientometrics and\n"
+        "Informetrics, ISSI 2019 - Proceedings.\n"
+        "Andhale, S., Mane, P., Vaingankar, M., Karia, D., & Talele, K. T. "
+        "2021. Twitter Sentiment Analysis for COVID-19. Paper presented at "
+        "the Proceedings - International Conference on Communication, "
+        "Information and Computing Technology, ICCICT 2021."
+    )
+    refs = parse_natural_prose_references(text)
+    titles = [r["title"] for r in refs]
+
+    assert any(title.startswith("Prediction of microblogging influence") for title in titles)
+    assert any(title.startswith("Twitter Sentiment Analysis") for title in titles)
+    assert not any(title.startswith("Informetrics, ISSI") for title in titles)
+
+
+def test_does_not_split_wrapped_journal_suffix_as_entry():
+    text = (
+        "Alsayat, A., et al. (2022). Improving sentiment analysis for social "
+        "media applications using an ensemble deep learning language model. "
+        "Arabian Journal for Science and\n"
+        "Engineering, 47(2), 2499-2511.\n"
+        "Amaya, H. (2022). Book notes: Trafficking: Narcoculture in Mexico "
+        "and the United States.\n"
+        "Other, A. (2023). A second complete reference. Journal of Tests."
+    )
+    refs = parse_natural_prose_references(text)
+    titles = [r["title"] for r in refs]
+
+    assert any(title.startswith("Improving sentiment analysis") for title in titles)
+    assert any(title.startswith("Book notes: Trafficking") for title in titles)
+    assert not any(title.startswith("Engineering, 47") for title in titles)
+
+
 def test_does_not_treat_late_available_online_year_as_apa_title_boundary():
     """MDPI software refs look like
     ``Allaire, J.J.; Xie, Y.; ... rmarkdown ... R Package Version 2.13. 2019.
@@ -515,3 +593,94 @@ def test_continuation_lines_are_not_split_as_new_entries():
         f"expected 2 entries (Askarizadeh + Azpiazu); "
         f"got {len(refs)} — likely 'Statistical Mechanics' wrongly split."
     )
+
+
+# ─────────────────────────  URL line-wrap rejoin  ─────────────────────────
+#
+# Fixtures here come from the SkillTestBench.pdf evaluation (2026-05) which
+# surfaced a class of failures where PDF text extraction inserts a newline
+# mid-URL — e.g. ``https://www.ndss-symposium.\norg/...`` — and downstream
+# URL regex stops at the first whitespace, losing the domain suffix.
+
+
+def test_rejoins_url_split_at_domain_dot():
+    """PDF wraps a URL after a domain dot: ``ndss-symposium.\norg/path``.
+    Without rejoining, the URL field becomes ``https://www.ndss-symposium.``
+    and the verifier loses the paper entirely.
+
+    Uses a single-token-org author (``Anthropic.``) to keep the title-boundary
+    detector out of scope — see ``test_rejoins_url_split_after_path_slash...``
+    for the same shape with the line-number-strip interaction.
+    """
+    text = (
+        "Anthropic. A security paper about prompt injection in agents. "
+        "URL https://www.ndss-symposium.\n"
+        "org/papers/example.pdf . NDSS, 2026.\n"
+        "Author Two. A separate paper about something else. Other Venue, 2021."
+    )
+    refs = parse_natural_prose_references(text)
+    sec = next((r for r in refs if "security paper" in (r.get("title") or "").lower()), None)
+    assert sec is not None, f"security paper entry not found in: {[r.get('title') for r in refs]}"
+    url = sec.get("url") or ""
+    assert "ndss-symposium.org" in url, f"URL not rejoined; got: {url!r}"
+
+
+def test_rejoins_url_split_after_path_slash_with_line_number():
+    """Real PDF case (Anthropic engineering blog). The PDF visual line is:
+    ``URL https://www.anthropic.com/engineering/ 388\nequipping-agents...
+    389\n``. Line numbers must be stripped FIRST, then the URL rejoined
+    across the (now bare) newline."""
+    text = (
+        "Anthropic. Equipping agents for the real world. Blog, 2025. "
+        "URL https://www.anthropic.com/engineering/ 388\n"
+        "equipping-agents-for-the-real-world . Published October 2025. 389\n"
+        "Author Two. A separate paper. Venue, 2026."
+    )
+    refs = parse_natural_prose_references(text)
+    anth = next((r for r in refs if "Equipping" in (r.get("title") or "")), None)
+    assert anth is not None, f"Anthropic entry not found; titles: {[r.get('title') for r in refs]}"
+    url = anth.get("url") or ""
+    assert "engineering/equipping-agents" in url, (
+        f"URL not rejoined after line-number strip; got: {url!r}"
+    )
+
+
+def test_does_not_join_when_next_line_is_new_sentence():
+    """Don't blindly rejoin — when the next line starts with a Capital
+    letter or English prose words, the URL legitimately ends at the
+    newline. False joining would corrupt the next entry."""
+    text = (
+        "Smith J. A paper. NDSS, 2020. URL https://example.com.\n"
+        "Jones K. A second paper. Venue, 2021."
+    )
+    refs = parse_natural_prose_references(text)
+    assert len(refs) == 2, f"expected 2 entries, got {len(refs)}"
+    smith = refs[0]
+    url = smith.get("url") or ""
+    assert "example.com" in url
+    assert "Jones" not in url, f"next entry leaked into URL: {url!r}"
+
+
+def test_preprocess_pdf_noise_is_exported():
+    """The preprocessing function must be importable as a public symbol so
+    ``core/refchecker.py:parse_references`` can call it on PDF-extracted
+    bibliography text before LLM extraction. This is the integration
+    point for the SkillTestBench fix."""
+    from refchecker.utils import natural_prose_parser as npp
+
+    assert hasattr(npp, "preprocess_pdf_noise"), (
+        "preprocess_pdf_noise must be exported for use from core.refchecker"
+    )
+    # Smoke test the public API: feeds a bibliography fragment with all
+    # three known PDF artifacts (line numbers, hyphen wrap, URL split).
+    raw = (
+        "Author One. A paper about com- 387\n"
+        "puter vision. URL https://example.\n"
+        "com/path . Venue, 2020. 388\n"
+    )
+    cleaned = npp.preprocess_pdf_noise(raw)
+    assert "387" not in cleaned and "388" not in cleaned, (
+        f"line numbers not stripped; got: {cleaned!r}"
+    )
+    assert "computer vision" in cleaned, f"hyphen wrap not joined; got: {cleaned!r}"
+    assert "example.com/path" in cleaned, f"URL not rejoined; got: {cleaned!r}"

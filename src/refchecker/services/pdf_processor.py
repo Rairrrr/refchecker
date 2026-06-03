@@ -273,7 +273,30 @@ class PDFProcessor:
             r'\n\s*CONFLICT\s+OF\s+INTEREST\s*\n',
             r'\n\s*Conflict\s+of\s+Interest\s*\n',
             r'\n\s*DATA\s+AVAILABILITY\s*\n',
-            r'\n\s*Data\s+Availability\s*\n'
+            r'\n\s*Data\s+Availability\s*\n',
+            # Author biographies appended after the references with no section
+            # heading (IEEE / Elsevier). These are easily mistaken for
+            # references, so end the slice at the first bio opener. The
+            # ``(?<=[.\n])`` anchor catches BOTH newline-separated bios and the
+            # common glued shape ``…578-587.Wei Wu received the B.S. degree…``
+            # where PDF extraction drops the separator. Kept in sync with
+            # core.refchecker.find_bibliography_section. (end_markers are
+            # matched with re.IGNORECASE.)
+            r'(?<=[.\n])\s*[A-Z][A-Za-z\-.]+(?:\s+[A-Z][A-Za-z\-.]+){1,3}\s+received\s+(?:the|a|her|his)\s+(?:B\.?S\.?|M\.?S\.?|Ph\.?\s?D\.?|B\.?E\.?|M\.?E\.?|B\.?Eng|M\.?Eng|B\.?Tech|M\.?Tech|B\.?A\.?|M\.?A\.?|D\.?Sc|bachelor|master|doctor|diploma|degree)',
+            r'(?<=[.\n])\s*[A-Z][A-Za-z\-.]+(?:\s+[A-Z][A-Za-z\-.]+){1,3}\s+is\s+(?:pursuing|currently)\b',
+            r'(?<=[.\n])\s*[A-Z][A-Za-z\-.]+(?:\s+[A-Z][A-Za-z\-.]+){0,3}\s+is\s+(?:a|an|the)\s+(?:co-?author|(?:associate\s+|assistant\s+|full\s+)?professor|lecturer|(?:senior\s+)?researcher)\b',
+            r'(?<=[.\n])\s*(?:His|Her|Their)\s+(?:(?:current|main|major|primary|principal|research)\s+)*interests?\s+(?:include|are|focus|lie|cover|span)\b',
+            # Chinese end markers — what 中文论文 typically puts AFTER 参考文献
+            # (致谢 / 附录 / 基金资助 / 作者贡献 / 数据可用性 / 声明). Same
+            # full-width-space tolerance as the bib_headers above.
+            r'\n[\s　]*致[\s　]*谢\s*\n',
+            r'\n[\s　]*附[\s　]*录(?:\s*[A-Z一-鿿]?)?\s*\n',
+            r'\n[\s　\d]*\d+\.?\s*附[\s　]*录\s*\n',  # "5 附录" / "5. 附录"
+            r'\n[\s　]*基[\s　]*金[\s　]*资[\s　]*助\s*\n',
+            r'\n[\s　]*作[\s　]*者[\s　]*贡[\s　]*献\s*\n',
+            r'\n[\s　]*作[\s　]*者[\s　]*简[\s　]*介\s*\n',
+            r'\n[\s　]*数[\s　]*据[\s　]*可[\s　]*用[\s　]*性\s*\n',
+            r'\n[\s　]*利[\s　]*益[\s　]*冲[\s　]*突[\s　]*声[\s　]*明\s*\n',
         ]
         
         bib_text = full_bib_text

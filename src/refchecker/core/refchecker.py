@@ -1863,6 +1863,17 @@ class ArxivReferenceChecker:
             r'(?i)\n\s*Supporting\s+Information\s*\n',
             r'(?i)\n\s*Reviewer\s+Scores?\s*:\s*\n',
             r'(?i)\n\s*(?:NeurIPS\s+)?Paper\s+Checklist\s*\n',
+            # Publisher PDFs often append author biographies immediately
+            # after the bibliography without a section heading. The degree
+            # alternation covers IEEE/Elsevier bios that abbreviate the degree
+            # differently (B.S./M.S./Ph.D./BE/ME/B.Eng/M.Eng/B.Tech/B.A./...).
+            # The trailing-context openers ("research interests include",
+            # "is a/the (co-)author/professor") catch bios that don't lead
+            # with a degree sentence.
+            r'(?i)(?<=[.\n])\s*[A-Z][A-Za-z\-.]+(?:\s+[A-Z][A-Za-z\-.]+){1,3}\s+received\s+(?:the|a|her|his)\s+(?:B\.?S\.?|M\.?S\.?|Ph\.?\s?D\.?|B\.?E\.?|M\.?E\.?|B\.?Eng\b|M\.?Eng\b|B\.?Tech\b|M\.?Tech\b|B\.?A\.?|M\.?A\.?|D\.?Sc\b|bachelor|master|doctor|diploma|degree)',
+            r'(?i)(?<=[.\n])\s*[A-Z][A-Za-z\-.]+(?:\s+[A-Z][A-Za-z\-.]+){1,3}\s+is\s+(?:pursuing|currently)\b',
+            r'(?i)(?<=[.\n])\s*[A-Z][A-Za-z\-.]+(?:\s+[A-Z][A-Za-z\-.]+){0,3}\s+is\s+(?:a|an|the)\s+(?:co-?author|(?:associate\s+|assistant\s+|full\s+)?professor|lecturer|(?:senior\s+)?researcher|ph\.?\s?d\.?\s+(?:student|candidate))\b',
+            r'(?i)(?<=[.\n])\s*(?:His|Her|Their)\s+(?:(?:current|main|major|primary|principal|research)\s+)*interests?\s+(?:include|are|focus|lie|cover|span)\b',
             r'(?i)\n[^\n]{0,180}\bDo\s+not\s+remove\s+the\s+checklist\b[^\n]*\n',
             r'(?i)\n[^\n]{0,180}\bchecklist\s+should\s+follow\s+the\s+references\b[^\n]*\n',
             # Common post-bibliography headings (handle PDF concatenation with \s*)

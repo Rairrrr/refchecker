@@ -33,12 +33,14 @@ venues when the title is right.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from typing import Any, Dict, List
 
 
 __all__ = [
     "is_natural_prose_format",
     "parse_natural_prose_references",
+    "preprocess_pdf_noise",
 ]
 
 
@@ -54,27 +56,137 @@ __all__ = [
 # inside text unaffected.
 _LINE_NUMBER_RE = re.compile(r"[ \t]+\d{1,4}[ \t]*$", flags=re.MULTILINE)
 
+# PDF text extraction often wraps URLs across visual lines, inserting a
+# newline mid-URL. Two real shapes from the SkillTestBench fixture:
+#   ``https://www.ndss-symposium.\norg/papers/...``  (split at domain dot)
+#   ``https://...com/engineering/\nequipping-agents-...`` (split after path slash,
+#                                                          line number already
+#                                                          stripped above)
+# We only rejoin when the URL ends in a "joint" character — one of
+# ``[./?=&_-]`` — AND the next line starts with a URL-like token
+# (lowercase letter, digit, or URL punctuation). This conservative
+# pattern preserves the negative case ``URL https://x.com.\nJones K. ...``
+# where the URL legitimately terminates and a new entry begins.
+_URL_LINE_BREAK_RE = re.compile(
+    r"(https?://\S+[./?=&_\-])"
+    r"\s*\n[ \t]*"
+    r"(?=[a-z0-9/?=&%#~+\-])"
+)
+
 # PDFs typically hyphenate words at line wraps: ``En-\ngineering``. Join
 # them back BEFORE flattening line breaks so we don't end up with
 # ``En- gineering``.
 _HYPHEN_WRAP_RE = re.compile(r"-\s*\n\s*")
 
+# Running header / footer detection. Publisher PDFs repeat a header or footer
+# on every page — e.g. ``W. Wu et al.`` (first-author running header) or
+# ``Expert Systems With Applications 284 (2025) 127823`` (journal-volume
+# footer). When the reference section spans pages these land BETWEEN entries
+# and the entry-splitter mistakes the header for a new author line, spawning
+# ghost entries and corrupting the entries on either side of the page break.
+# We strip any short line that recurs >= this many times — a real reference
+# line essentially never repeats verbatim, while a running header repeats
+# once per page.
+_RUNNING_HEADER_MIN_REPEATS = 4
+_RUNNING_HEADER_MAX_LEN = 130
+# Leading / trailing bare page numbers vary per page, so normalise them away
+# before grouping (``5826 IEEE TRANS…`` and ``5827 IEEE TRANS…`` are the same
+# running header).
+_LEADING_PAGENO_RE = re.compile(r"^\d{1,4}\s+")
+_TRAILING_PAGENO_RE = re.compile(r"\s+\d{1,4}$")
 
-def _preprocess(text: str) -> str:
-    """Strip line numbers and join hyphenated wraps.
 
-    Critically, this does NOT flatten newlines — the entry-merging
-    logic in ``_split_entries`` relies on line boundaries to identify
-    where one entry ends and the next begins. Flattening early was the
-    bug that limited the original implementation to 5 entries on a
-    14-ref NeurIPS draft: the URL noise between year-period and the
-    next entry's name made the year-anchored regex split fail.
+def _running_header_key(line: str) -> str:
+    """Normalised form of a line for running-header frequency grouping."""
+    s = re.sub(r"\s+", " ", line).strip()
+    s = _LEADING_PAGENO_RE.sub("", s)
+    s = _TRAILING_PAGENO_RE.sub("", s)
+    return s
+
+
+def _strip_running_headers(text: str) -> str:
+    """Remove repeated page headers / footers from a bibliography block.
+
+    Conservative by construction: only lines whose normalised form recurs
+    >= ``_RUNNING_HEADER_MIN_REPEATS`` times AND are at most
+    ``_RUNNING_HEADER_MAX_LEN`` chars are dropped. Real reference entries are
+    long and unique, so they never trip the threshold; running headers are
+    short and recur once per page. A coincidentally repeated short venue line
+    would at worst lose its standalone copies (title-based matching still
+    works), never a whole reference.
+    """
+    lines = text.split("\n")
+    counts: Counter = Counter()
+    for line in lines:
+        key = _running_header_key(line)
+        if key:
+            counts[key] += 1
+    repeated = {
+        key
+        for key, count in counts.items()
+        if count >= _RUNNING_HEADER_MIN_REPEATS and 3 <= len(key) <= _RUNNING_HEADER_MAX_LEN
+    }
+    if not repeated:
+        return text
+    kept = [line for line in lines if _running_header_key(line) not in repeated]
+    return "\n".join(kept)
+
+# PDF extraction can drop the space between a title-final period and the
+# container title: ``agents.Transactions on Machine Learning Research``.
+# Repair only the sentence-like shape (lowercase/digit + period + Titlecase)
+# so URLs and initials are not flattened indiscriminately.
+_MISSING_SENTENCE_SPACE_RE = re.compile(r"(?<=[a-z0-9])\.(?=[A-Z][a-z])")
+
+# Natural-prose references often write ``Title. In Venue, 2024``. When PDF
+# extraction drops the space after "In" we get ``InNetwork ...`` / ``InThe``.
+# The verifier should compare the venue itself, not the leading preposition.
+_LEADING_IN_VENUE_RE = re.compile(r"^In(?::|\s+|(?=[A-Z]))\s*")
+
+
+def preprocess_pdf_noise(text: str) -> str:
+    """Strip PDF text-extraction artifacts before any parser sees the text.
+
+    Three artifacts are normalised in order:
+
+      1. **End-of-line line numbers** — NeurIPS / ICML drafts have inline
+         line numbers at the end of every visual line. Strip BEFORE URL
+         rejoin so that line numbers can't sit between a URL fragment
+         and its continuation.
+      2. **URL line-wrap rejoin** — when a URL is broken across visual
+         lines (``...symposium.\norg/...``), rejoin it. Conservative —
+         only fires when the URL ends in a joint character AND the
+         continuation looks URL-like (no Capital letter, no English
+         continuation words).
+      3. **Hyphenated word wraps** — ``com-\nputer`` → ``computer``.
+
+    Critically, this does NOT flatten arbitrary newlines — the
+    entry-merging logic in ``_split_entries`` relies on line boundaries
+    to identify where one entry ends and the next begins. Flattening
+    early was the bug that limited the original implementation to 5
+    entries on a 14-ref NeurIPS draft: the URL noise between year-period
+    and the next entry's name made the year-anchored regex split fail.
+
+    Public symbol — also called from ``core.refchecker.parse_references``
+    on PDF-extracted bibliography text before LLM extraction, so the
+    LLM sees clean input rather than line-numbered / wrapped fragments.
     """
     if not text:
         return ""
     text = _LINE_NUMBER_RE.sub("", text)
+    # Strip repeated page headers/footers BEFORE URL rejoin and entry
+    # splitting so they can't be mistaken for new author lines (ghost
+    # entries) — see ``_strip_running_headers``.
+    text = _strip_running_headers(text)
+    text = _URL_LINE_BREAK_RE.sub(r"\1", text)
     text = _HYPHEN_WRAP_RE.sub("", text)
+    text = _MISSING_SENTENCE_SPACE_RE.sub(". ", text)
     return text.strip()
+
+
+# Backwards-compatible alias for the private name used by the internal
+# parser pipeline before the public rename. Kept as a thin alias rather
+# than a duplicate function so future changes touch one place.
+_preprocess = preprocess_pdf_noise
 
 
 # ─────────────────────────  Detection  ─────────────────────────
@@ -276,19 +388,53 @@ _DOI_RE = re.compile(r"\b10\.\d{4,9}/[^\s,]+")
 #              branch, the boundary detector falls all the way through
 #              to the next real sentence inside the title and treats the
 #              first half of the title as more authors.
+# Title-start character classes, shared by the boundary branches below.
+# ``[^\W_]`` is a Unicode letter/digit minus underscore — it covers ASCII
+# letters/digits AND non-ASCII title starts ("τ-bench" Greek, accented
+# letters, CJK) and digit starts ("5G networks for ..."). Quotes are added
+# explicitly. The *initial* variant additionally EXCLUDES ASCII capitals so
+# the single-initial branches can't fire on an author-list continuation like
+# "R. Narasimhan" (a middle initial, not a title).
+_NATURAL_TITLE_START = r"(?:[^\W_]|[\"'])"
+_NATURAL_INITIAL_TITLE_START = r"(?:[a-z0-9]|[^\W_\x00-\x7F]|[\"'])"
+
+# Author/title boundary detector. Branch order matters (alternation is
+# leftmost-match). The negative lookbehinds exclude common abbreviations that
+# end in a period and would otherwise be mistaken for a sentence boundary.
+# Lookbehinds are all fixed-width (Python re constraint); variable-width logic
+# lives only in the lookaheads. See
+# tests/unit/test_natural_prose_author_title_split.py and the Codex
+# adversarial review (2026-05) for the over-match cases each guard addresses.
 _SENTENCE_BOUNDARY_RE = re.compile(
-    r"(?<=[a-z][a-z])\. (?=[A-Z])"
+    # Branch 1: "...word. Title" — period after >=2 lowercase. Abbreviation
+    # guards: vs./cf./Fig./No./Eq. (and e.g./i.e./U.S. defensively) end in a
+    # period and would mis-fire as a boundary.
+    rf"(?<!\be\.g)(?<!\bi\.e)(?<!\bU\.S)(?<!\bvs)(?<!\bcf)"
+    rf"(?<!\bFig)(?<!\bNo)(?<!\bEq)"
+    rf"(?<=[a-z][a-z])\. (?={_NATURAL_TITLE_START})"
     r"|"
-    r"(?<=[a-z])\? (?=[A-Z])"
+    # Branch 2: 2-letter Title-case surname as the last author ("Anjie Xu.
+    # Title" — Xu/Wu/Li/Yu/Ng/He/...). Excludes 2-letter Title-case
+    # abbreviations (Jr./Sr./Dr./St./Mr./Ms./No./Eq.); author initials like
+    # "F." can't match [A-Z][a-z] (no following lowercase).
+    rf"(?<!\bNo)(?<!\bEq)(?<!\bJr)(?<!\bSr)(?<!\bDr)(?<!\bSt)(?<!\bMr)(?<!\bMs)"
+    rf"(?<=[A-Z][a-z])\. (?={_NATURAL_TITLE_START})"
     r"|"
-    # Branch 3: distinguish ``Lastname I. TitleWord more_words`` (boundary)
-    # from ``First M. Lastname,`` (continuation of author list). The trick
-    # is that a title is followed by MORE lowercase words separated by
-    # whitespace, while a middle-initial is followed by ``Lastname,`` or
-    # ``Lastname and ...``. We require ``Capital + lowercase+ + space +
-    # lowercase`` to be the next pattern — that excludes the comma /
-    # "and" continuation cases.
-    r"(?<= [A-Z])\. (?=[A-Z][a-z]+\s+[a-z])"
+    # Branch 3: question-mark sentence end ("...issues? In ...").
+    rf"(?<=[a-z])\? (?={_NATURAL_TITLE_START})"
+    r"|"
+    # Branch 4: single-initial author tail "I. TitleWord words" with a
+    # Capital-initial title. The negative lookaheads reject author-list
+    # CONTINUATIONS — "I. Lastname,", "I. Lastname and X[ Y]", "I. Lastname
+    # et al." — so a middle initial isn't treated as a boundary.
+    r"(?<= [A-Z])\. (?=(?![A-Z][a-z]+,)"
+    r"(?![A-Z][a-z]+\s+(?:and|&)\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\.)"
+    r"(?![A-Z][a-z]+\s+et\s+al\.)"
+    r"[A-Z][a-z]+\s+[a-z])"
+    r"|"
+    # Branch 5: single-initial author tail with a NON-capital title start
+    # (lowercase / digit / non-ASCII), e.g. "Parmar N. 5G networks ...".
+    rf"(?<= [A-Z])\. (?={_NATURAL_INITIAL_TITLE_START})"
 )
 
 # Title/venue boundary: a period followed by venue-introducing word or
@@ -336,6 +482,10 @@ _APA_TITLE_START = r"[A-Za-z0-9\"']"
 _APA_YEAR_BOUNDARIES = (
     # Parens APA: (2019). — strong signal, no left-context check needed.
     re.compile(rf"\(\d{{4}}[a-z]?\)\s*\.\s+(?={_APA_TITLE_START})"),
+    # Bare year after abbreviated author list:
+    # ``..., et al., 2022. Title`` / ``..., et al. 2022. Title``.
+    re.compile(rf"(?<=et al\.,\s\d{{4}})\.\s+(?={_APA_TITLE_START})", re.I),
+    re.compile(rf"(?<=et al\.\s\d{{4}})\.\s+(?={_APA_TITLE_START})", re.I),
     # Bare year after initial+comma: ``..., I., 2019.``
     re.compile(rf"(?<=[A-Z]\.,\s\d{{4}})\.\s+(?={_APA_TITLE_START})"),
     re.compile(rf"(?<=[A-Z]\.,\s\d{{4}}[a-z])\.\s+(?={_APA_TITLE_START})"),
@@ -414,7 +564,11 @@ def _extract_authors(text: str) -> List[str]:
 
 def _extract_year(text: str) -> int | None:
     """Pick the most likely publication year (the LAST year mentioned)."""
-    matches = _YEAR_RE.findall(text)
+    text_without_urls = _URL_RE.sub(" ", text or "")
+    text_without_urls = _DOI_RE.sub(" ", text_without_urls)
+    matches = _YEAR_RE.findall(text_without_urls)
+    if not matches and text:
+        matches = _YEAR_RE.findall(text)
     if not matches:
         return None
     try:
@@ -435,6 +589,48 @@ def _extract_doi(text: str) -> str | None:
     if not m:
         return None
     return m.group(0).rstrip(".,;)\"'")
+
+
+def _clean_venue(rest: str) -> str:
+    """Return the first venue/container segment without prose prefixes."""
+    if not rest:
+        return ""
+    venue = rest.split(",", 1)[0].strip(" .")
+    venue = _LEADING_IN_VENUE_RE.sub("", venue).strip(" .")
+    return venue
+
+
+_ORPHAN_CONTAINER_TERMS_RE = re.compile(
+    r"\b("
+    r"proceedings|conference|informetrics|fusion|journal|transactions|"
+    r"system|systems|technology|technologies|engineering|software|fractals|"
+    r"communication|computing"
+    r")\b",
+    flags=re.I,
+)
+
+
+def _looks_like_orphan_container_stub(authors: List[str], raw: str) -> bool:
+    """Return True for short venue/container continuations split as refs."""
+    if authors:
+        return False
+    if not raw:
+        return False
+
+    raw_without_urls = _URL_RE.sub(" ", raw)
+    raw_without_urls = _DOI_RE.sub(" ", raw_without_urls)
+    words = re.findall(r"[A-Za-z][A-Za-z\-]*", raw_without_urls)
+    if len(words) > 10:
+        return False
+    if ":" in raw_without_urls:
+        return False
+    if (
+        len(words) <= 8
+        and re.match(r"^[A-Z][A-Za-z'\-]+,\s+[A-Z]\.", raw)
+        and _YEAR_RE.search(raw)
+    ):
+        return True
+    return bool(_ORPHAN_CONTAINER_TERMS_RE.search(raw))
 
 
 def _split_authors_title(entry: str) -> tuple[List[str], str, str]:
@@ -546,12 +742,14 @@ def parse_natural_prose_references(text: str) -> List[Dict[str, Any]]:
         year = _extract_year(raw)
         url = _extract_url(raw)
         doi = _extract_doi(raw)
+        if _looks_like_orphan_container_stub(authors, raw):
+            continue
         refs.append({
             "bibtex_key": f"natural_prose_ref_{i}",
             "title": title,
             "authors": authors,
             "year": year,
-            "venue": rest.split(",")[0].strip(" .") if rest else "",
+            "venue": _clean_venue(rest),
             "url": url,
             "doi": doi,
             "raw_text": raw,
