@@ -299,6 +299,30 @@ _CONTINUATION_PREFIXES = (
 )
 
 
+# Venue / journal continuation lines that masquerade as an author list
+# because they open with capitalised words + comma — e.g.
+# ``Physical Review E, 102(4), Article 042303.`` or ``Journal of X, 15,
+# 21-39.``. They carry a volume / issue / article / page tail and (crucially)
+# NO publication year. If such a line is mistaken for an entry start it
+# flushes the real entry early AND, having no year of its own, swallows the
+# NEXT real entry (the ``Physical Review E … Gao, L. …`` merge bug). Reject
+# them so they stay attached to their own reference.
+_VENUE_CONTINUATION_RE = re.compile(
+    r"^[A-Z][A-Za-z.&'\- ]+,\s*"
+    r"(?:\d{1,4}(?:\(\d+[A-Za-z]?\))?|Vol\.?\b|Article\b|pp\.?\b|p\.\s)"
+)
+
+# ``Word, <digit | lowercase | volume/page keyword>`` is a venue / edition
+# continuation (``Springer, 2019.``, ``Nature, 512``, ``Elsevier, pp. 1-23``),
+# NOT a new entry. We deliberately do NOT reject ``Word, Capitalised`` because
+# that may be a real surname-first name with a spelled-out given name
+# (``Wang, Lihua`` — romanised Chinese), which earlier over-rejection dropped.
+_VENUE_OR_EDITION_TAIL_RE = re.compile(
+    r"^[A-Z][A-Za-z'\-]+,\s+"
+    r"(?:\d|[a-z]|Vol\b|pp\b|p\.\s|No\.|Article\b|Proceedings\b|Springer\b|Elsevier\b)"
+)
+
+
 def _looks_like_entry_start(line: str) -> bool:
     """Return True when ``line`` begins a new bibliography entry.
 
@@ -315,6 +339,12 @@ def _looks_like_entry_start(line: str) -> bool:
         return False
     lowered = stripped.lower()
     if any(lowered.startswith(p.lower()) for p in _CONTINUATION_PREFIXES):
+        return False
+    # Year-less venue continuation with a volume/article/page tail.
+    if not _YEAR_RE.search(stripped) and _VENUE_CONTINUATION_RE.match(stripped):
+        return False
+    # Single-word + comma + (digit / lowercase / venue keyword) continuation.
+    if _VENUE_OR_EDITION_TAIL_RE.match(stripped):
         return False
     return bool(_ENTRY_START_RE.match(stripped))
 

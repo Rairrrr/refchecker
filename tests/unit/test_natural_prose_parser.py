@@ -194,6 +194,74 @@ def test_skips_entries_too_short_to_be_real_refs():
     assert any("real paper" in (r.get("title") or "").lower() for r in refs)
 
 
+def test_strips_repeated_running_header_between_entries():
+    """A page header / footer repeated once per page (e.g. 'W. Wu et al.')
+    must not be parsed as a new author line. Regression for the Elsevier
+    'Recent development…' PDF where the running header spawned ghost entries
+    with authors=['W. Wu et al'] and a mangled title taken from the next
+    real reference."""
+    header = "W. Wu et al.\nExpert Systems With Applications 284 (2025) 127823\n"
+    text = (
+        "Smith J. First real paper about something useful here. Venue A, 2020.\n"
+        + header + "2\n"
+        "Jones K. Second real paper with a distinct title here. Venue B, 2021.\n"
+        + header + "3\n"
+        "Brown L. Third real paper that should also survive here. Venue C, 2022.\n"
+        + header + "4\n"
+        "Davis M. Fourth real paper kept intact in the list. Venue D, 2023.\n"
+        + header + "5\n"
+        "Evans P. Fifth real paper rounding out the fixture. Venue E, 2024.\n"
+        + header + "6\n"
+    )
+    refs = parse_natural_prose_references(text)
+    # No ghost entry whose author list is the running header.
+    assert not any(
+        "W. Wu" in " ".join(r.get("authors") or []) for r in refs
+    ), [r.get("authors") for r in refs]
+    titles = [r.get("title") or "" for r in refs]
+    assert any("First real paper" in t for t in titles), titles
+    assert any("Fifth real paper" in t for t in titles), titles
+
+
+def test_surname_first_full_given_name_starts_new_entry():
+    """Romanised Chinese / spelled-out given names in surname-first form
+    ('Wang, Lihua. …') must be recognised as entry starts, not folded into
+    the previous entry. Regression for over-rejection that dropped such
+    references (esp. Chinese-author corpora)."""
+    text = (
+        "Chen, X. First paper about public opinion modelling here. Venue A, 2020.\n"
+        "Wang, Lihua. Second paper with a spelled-out given name here. Venue B, 2021.\n"
+        "Zhang, Wei-Ming. Third paper with a hyphenated given name here. Venue C, 2022."
+    )
+    refs = parse_natural_prose_references(text)
+    titles = [r.get("title") or "" for r in refs]
+    assert len(refs) == 3, [r.get("title") for r in refs]
+    assert any("Second paper" in t for t in titles), titles
+    assert any("Third paper" in t for t in titles), titles
+
+
+def test_venue_continuation_line_does_not_steal_next_entry():
+    """A journal / volume continuation on its own line ('Physical Review E,
+    102(4), Article 042303.') must NOT be parsed as a new author line — it
+    has no year and would otherwise flush the real entry early and swallow
+    the following one. Regression for the Gaisbauer/Gao merge in the Elsevier
+    'Recent development…' PDF."""
+    text = (
+        "Gaisbauer, F., Olbrich, E., & Banisch, S. (2020). Dynamics of opinion expression.\n"
+        "Physical Review E, 102(4), Article 042303.\n"
+        "Gao, L., Liu, Y., Zhuang, H., et al. (2021). Public opinion early warning agent model.\n"
+        "Frontiers in Neurorobotics, 15, Article 674322."
+    )
+    refs = parse_natural_prose_references(text)
+    titles = [r.get("title") or "" for r in refs]
+    assert any("Dynamics of opinion expression" in t for t in titles), titles
+    assert any("Public opinion early warning agent model" in t for t in titles), titles
+    # No entry has a journal name as its author list.
+    assert not any(
+        any("Physical Review" in a for a in (r.get("authors") or [])) for r in refs
+    ), [r.get("authors") for r in refs]
+
+
 def test_assigns_unique_bibtex_keys():
     text = (
         "Author One. First paper. Venue, 2020.\n"
