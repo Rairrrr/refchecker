@@ -67,6 +67,31 @@ As mentioned in Section 1 of this paper, a large plethora of methods exists.
     assert 'large plethora of methods' not in bibliography
 
 
+def test_bibliography_stops_before_author_biographies():
+    text = """
+Introduction
+This paper cites public opinion literature.
+
+References
+Zhu, R., Ding, Q., Yu, M., et al. (2021). Early warning scheme of COVID-19
+related internet public opinion based on RVM-L model. Sustainable Cities and
+Society, 74, Article 103141.
+Zhu, H., & Hu, B. (2018). Impact of information on public opinion reversal—An
+agent based model. Physica A. Statistical Mechanics and its Applications, 512,
+578-587.
+Wei Wu received the B.S. degree in information and computing sciences, in 2007
+and the Ph.D. degree in cyberspace security, in 2024, from Beijing University of
+Posts and Telecommunications, Beijing, China. She is currently with the School
+of Information Science and Engineering.
+"""
+
+    bibliography = ArxivReferenceChecker().find_bibliography_section(text)
+
+    assert "Impact of information on public opinion reversal" in bibliography
+    assert "Wei Wu received" not in bibliography
+    assert "She is currently" not in bibliography
+
+
 def test_bibliography_strips_internal_pdf_page_headers():
     text = """
 Introduction
@@ -147,6 +172,67 @@ def test_parse_references_falls_back_when_llm_skips_numbered_entries():
     assert [reference['year'] for reference in references] == [2020, 2021, 2022, 2023]
 
 
+def test_parse_references_uses_natural_prose_without_llm():
+    bibliography = """
+Ali, F., El-Sappagh, S., Kwak, D., et al. (2019). Fuzzy ontology and
+LSTM-based text mining: a transportation network monitoring system for
+assisting travel. Sensors, 19(2), 234.
+Askarizadeh, M., Ladani, B. T., & Manshaei, M. H. (2019). An
+evolutionary game model for analysis of rumor propagation and control in
+social networks. Physica A. Statistical Mechanics and its Applications,
+523, 21-39.
+"""
+
+    checker = ArxivReferenceChecker()
+    checker.llm_extractor = None
+    references = checker.parse_references(bibliography)
+
+    assert len(references) == 2
+    assert references[0]["title"].startswith("Fuzzy ontology and LSTM-based")
+    assert references[0]["authors"][-1] == "et al"
+    assert references[1]["title"].startswith("An evolutionary game model")
+    assert checker.fatal_error is False
+
+
+def test_natural_prose_does_not_preempt_working_llm():
+    """When an LLM is configured and extracts references from natural-prose
+    input, the LLM result must win. The deterministic natural-prose parser
+    is a FALLBACK, not a preemption.
+
+    Regression guard for the f36e13d ordering bug where parse_references()
+    returned the natural-prose result *before* the LLM was even invoked
+    (broke test_parse_references_strips_pdf_noise_before_llm_extraction)."""
+    bibliography = """
+Ali, F., El-Sappagh, S., Kwak, D., et al. (2019). Fuzzy ontology and
+LSTM-based text mining. Sensors, 19(2), 234.
+Askarizadeh, M., Ladani, B. T., & Manshaei, M. H. (2019). An evolutionary
+game model for rumor propagation. Physica A, 523, 21-39.
+"""
+
+    captured = {}
+
+    class WorkingLLMExtractor:
+        def extract_references(self, bibliography_text, progress_callback=None):
+            captured["invoked"] = True
+            # LLM finds a THIRD reference the natural-prose parser misses.
+            return [
+                'Ali F.#LLM-parsed title one#Sensors#2019#',
+                'Askarizadeh M.#LLM-parsed title two#Physica A#2019#',
+                'Third Author.#LLM-only third ref#Venue#2020#',
+            ]
+
+    checker = ArxivReferenceChecker()
+    checker.llm_extractor = WorkingLLMExtractor()
+    references = checker.parse_references(bibliography)
+
+    assert captured.get("invoked"), "LLM extractor was not invoked"
+    titles = [r.get("title") or "" for r in references]
+    # The LLM result (3 refs incl. an LLM-only one) must win over the
+    # deterministic natural-prose parser (which would only find 2).
+    assert any("LLM-parsed title one" in t for t in titles), titles
+    assert any("LLM-only third ref" in t for t in titles), titles
+
+
 def test_numbered_book_reference_without_space_after_author_comma_is_parsed():
     raw_reference = (
         '[34] R. K. Merton,The sociology of science: Theoretical and empirical '
@@ -157,6 +243,59 @@ def test_numbered_book_reference_without_space_after_author_comma_is_parsed():
 
     assert authors == ['R. K. Merton']
     assert title == 'The sociology of science: Theoretical and empirical investigations'
+
+
+def test_parse_references_strips_pdf_noise_before_llm_extraction():
+    """parse_references() must hand the LLM a bibliography string that's
+    been cleaned of end-of-line line numbers and split URLs.
+
+    Without this, the LLM faithfully echoes the noise into structured
+    output and downstream verifiers receive URLs like
+    ``https://openreview.net/forum?id=zAdUB0aCTQ.412`` (trailing line
+    number) or ``https://www.ndss-symposium.`` (truncated at line wrap)
+    — both of which prevent matching against the canonical database.
+
+    Regression target: SkillTestBench.pdf (NeurIPS 2026 fictional draft),
+    May 2026 evaluation showing 7/14 references mis-classified due to
+    these artifacts.
+    """
+    bibliography = (
+        "Anthropic. Equipping agents for the real world. Blog, 2025. "
+        "URL https://www.anthropic.com/engineering/ 388\n"
+        "equipping-agents . Published 2025. 389\n"
+        "Shi J. Prompt injection attack to tool selection. NDSS, 2026. URL https://www.ndss-symposium.\n"
+        "org/papers/example . 425\n"
+    )
+
+    captured = {}
+
+    class CapturingLLMExtractor:
+        def extract_references(self, bibliography_text, progress_callback=None):
+            captured["text"] = bibliography_text
+            return []
+
+    checker = ArxivReferenceChecker()
+    checker.llm_extractor = CapturingLLMExtractor()
+    checker.parse_references(bibliography)
+
+    seen = captured.get("text", "")
+    assert seen, "LLM extractor was not invoked"
+
+    # Line numbers must not survive into the LLM input.
+    for line_num in ("388", "389", "425"):
+        assert line_num not in seen, (
+            f"line number {line_num!r} leaked into LLM input: {seen!r}"
+        )
+
+    # Both wrapped URLs must be rejoined into single tokens — verified
+    # by substring rather than full URL match, because trailing
+    # whitespace/punctuation is incidental.
+    assert "engineering/equipping-agents" in seen, (
+        f"Anthropic URL not rejoined across line wrap: {seen!r}"
+    )
+    assert "ndss-symposium.org/papers" in seen, (
+        f"NDSS URL not rejoined across line wrap: {seen!r}"
+    )
 
 
 def test_bibliography_ignores_title_header_that_looks_like_appendix_heading():

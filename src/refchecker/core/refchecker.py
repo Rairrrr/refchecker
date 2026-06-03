@@ -4845,7 +4845,24 @@ class ArxivReferenceChecker:
         if not bibliography_text:
             logger.warning("No bibliography text provided to parse_references")
             return []
-        
+
+        # Strip PDF text-extraction artifacts (end-of-line line numbers,
+        # URL line-wraps, hyphenated word wraps) BEFORE format detection
+        # or LLM extraction. Without this, NeurIPS/ICML drafts with inline
+        # line numbers leak the digits into URLs (``…id=zAdUB0aCTQ.412``)
+        # and broken URLs (``…ndss-symposium.\norg/…``) truncate to the
+        # first newline. The BibTeX detector and bracket-numbered splitter
+        # are unaffected by this cleanup — neither encodes structure in
+        # end-of-line whitespace + 1-4 digit suffixes. See
+        # ``utils.natural_prose_parser.preprocess_pdf_noise`` and
+        # ``tests/unit/test_natural_prose_parser.py`` for the regression
+        # fixtures (SkillTestBench.pdf, 2026-05).
+        from refchecker.utils.natural_prose_parser import preprocess_pdf_noise
+        bibliography_text = preprocess_pdf_noise(bibliography_text)
+        if not bibliography_text:
+            logger.warning("Bibliography text was empty after PDF noise preprocessing")
+            return []
+
         # Log a sample of the bibliography text for debugging
         bib_sample = bibliography_text[:500] + "..." if len(bibliography_text) > 500 else bibliography_text
         logger.debug(f"Bibliography sample: {bib_sample}")
@@ -4854,6 +4871,17 @@ class ArxivReferenceChecker:
         if detect_bibtex_format(bibliography_text):
             logger.info("Detected BibTeX format, using deterministic BibTeX parser")
             return self._parse_bibtex_references(bibliography_text)
+
+        # Deterministic natural-prose parser (APA / NeurIPS / ICML). Compute
+        # it now but DO NOT let it preempt the LLM extractor: when an LLM is
+        # configured it must get the first attempt; the deterministic parser
+        # is a fallback for the no-LLM path and for LLM empty/failure. The
+        # natural-prose parser returns [] for BibTeX / \bibitem / [N]-numbered
+        # input, so this never steals a numbered or BibTeX list.
+        # Regression guard: tests/unit/test_reference_extraction_fp_regressions
+        # .py::test_parse_references_strips_pdf_noise_before_llm_extraction.
+        from refchecker.utils.natural_prose_parser import parse_natural_prose_references
+        natural_prose_references = parse_natural_prose_references(bibliography_text)
 
         numbered_entries = self._split_numbered_reference_entries(bibliography_text)
         expected_numbered_count = len(numbered_entries)
@@ -4890,6 +4918,18 @@ class ArxivReferenceChecker:
                     logger.warning("LLM reference extraction returned no results")
             except Exception as e:
                 logger.warning(f"LLM reference extraction failed: {e}")
+            # LLM was configured but returned nothing / errored — fall through
+            # to the deterministic parsers below instead of giving up.
+
+        # Deterministic fallbacks (no LLM, or LLM empty/failed). Natural-prose
+        # first (it already declined numbered / BibTeX / \bibitem input above,
+        # returning []), then the numbered-entry regex.
+        if natural_prose_references:
+            logger.info(
+                "Using deterministic natural-prose parser "
+                f"({len(natural_prose_references)} references)"
+            )
+            return natural_prose_references
 
         if expected_numbered_count:
             deterministic_references = self._parse_references_regex('\n'.join(numbered_entries))
